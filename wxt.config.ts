@@ -5,13 +5,12 @@ export default defineConfig({
   outDir: "dist",
   manifest: {
     name: "Veski",
-    description: "Lit YouTube et les lives Twitch sans pub via un serveur local.",
+    description:
+      "Lit YouTube sans pub via un serveur local yt-dlp, et retire les pubs des lives Twitch.",
     host_permissions: [`${SERVER_ORIGIN}/*`, "https://*.googlevideo.com/*"],
     web_accessible_resources: [
-      {
-        resources: ["player.html"],
-        matches: ["https://www.youtube.com/*", "https://www.twitch.tv/*"],
-      },
+      { resources: ["player.html"], matches: ["https://www.youtube.com/*"] },
+      { resources: ["twitch-worker-patch.js"], matches: ["https://www.twitch.tv/*"] },
     ],
   },
 });

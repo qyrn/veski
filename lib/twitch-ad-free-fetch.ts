@@ -1,0 +1,138 @@
+import {
+  BACKUP_PLAYER_TYPES,
+  type BackupPlayerType,
+  type BackupStream,
+  fetchBackupStream,
+} from "./twitch-backup-stream.ts";
+import { twitchChannelName } from "./twitch-channel.ts";
+import {
+  findMatchingVariant,
+  hasAdSegments,
+  liveSegmentsAfterLastAd,
+  parseTwitchMaster,
+  type TwitchVariant,
+} from "./twitch-playlist.ts";
+
+type FetchFunction = typeof fetch;
+
+export type PlaylistOutcome = "twitch" | BackupPlayerType | "ad-cut" | "frozen" | "ad-shown";
+
+interface WatchedVariant {
+  login: string;
+  variant: TwitchVariant;
+}
+
+const USHER_MASTER_PATTERN =
+  /^https:\/\/usher\.ttvnw\.net\/api\/(?:v2\/)?channel\/hls\/([A-Za-z0-9_]+)\.m3u8/;
+const MAX_WATCHED_VARIANTS = 100;
+
+function requestUrl(input: RequestInfo | URL): string {
+  return input instanceof Request ? input.url : String(input);
+}
+
+function playlistResponse(body: string, original: Response): Response {
+  const headers = new Headers(original.headers);
+  headers.delete("content-length");
+  return new Response(body, {
+    status: original.status,
+    statusText: original.statusText,
+    headers,
+  });
+}
+
+export function createAdFreeFetch(
+  baseFetch: FetchFunction,
+  report: (message: string) => void,
+): FetchFunction {
+  const watchedVariants = new Map<string, WatchedVariant>();
+  const backupStreams = new Map<string, Promise<BackupStream>>();
+  const lastPlayable = new Map<string, string>();
+  const lastOutcome = new Map<string, PlaylistOutcome>();
+
+  const note = (mediaUrl: string, watched: WatchedVariant, outcome: PlaylistOutcome): void => {
+    if (lastOutcome.get(mediaUrl) === outcome) return;
+    lastOutcome.set(mediaUrl, outcome);
+    report(`${watched.login} ${watched.variant.name ?? watched.variant.resolution} ${outcome}`);
+  };
+
+  const backupStream = async (
+    login: string,
+    playerType: BackupPlayerType,
+  ): Promise<BackupStream> => {
+    const key = `${login}/${playerType}`;
+    const cached = await backupStreams.get(key)?.catch(() => null);
+    if (cached !== undefined && cached !== null && cached.expiresAtMs > Date.now()) return cached;
+    const loading = fetchBackupStream(baseFetch, login, playerType);
+    backupStreams.set(key, loading);
+    return loading;
+  };
+
+  const backupPlaylist = async (
+    watched: WatchedVariant,
+    playerType: BackupPlayerType,
+  ): Promise<string | null> => {
+    try {
+      const stream = await backupStream(watched.login, playerType);
+      const variant = findMatchingVariant(watched.variant, stream.variants);
+      if (variant === null) return null;
+      const response = await baseFetch(variant.mediaUrl);
+      if (response.ok) return await response.text();
+    } catch {}
+    backupStreams.delete(`${watched.login}/${playerType}`);
+    return null;
+  };
+
+  const adFreePlaylist = async (
+    mediaUrl: string,
+    watched: WatchedVariant,
+    original: string,
+  ): Promise<string> => {
+    if (!hasAdSegments(original)) {
+      note(mediaUrl, watched, "twitch");
+      lastPlayable.set(mediaUrl, original);
+      return original;
+    }
+    for (const playerType of BACKUP_PLAYER_TYPES) {
+      const backup = await backupPlaylist(watched, playerType);
+      if (backup === null || hasAdSegments(backup)) continue;
+      note(mediaUrl, watched, playerType);
+      lastPlayable.set(mediaUrl, backup);
+      return backup;
+    }
+    const adCut = liveSegmentsAfterLastAd(original);
+    if (adCut !== null) {
+      note(mediaUrl, watched, "ad-cut");
+      lastPlayable.set(mediaUrl, adCut);
+      return adCut;
+    }
+    const frozen = lastPlayable.get(mediaUrl);
+    note(mediaUrl, watched, frozen === undefined ? "ad-shown" : "frozen");
+    return frozen ?? original;
+  };
+
+  const watchMaster = async (login: string, response: Response): Promise<void> => {
+    if (watchedVariants.size > MAX_WATCHED_VARIANTS) {
+      watchedVariants.clear();
+      lastPlayable.clear();
+      lastOutcome.clear();
+    }
+    for (const variant of parseTwitchMaster(await response.text())) {
+      watchedVariants.set(variant.mediaUrl, { login, variant });
+    }
+  };
+
+  return async (input, init) => {
+    const url = requestUrl(input);
+    const masterLogin = USHER_MASTER_PATTERN.exec(url)?.[1];
+    const watched = watchedVariants.get(url);
+    if (masterLogin === undefined && watched === undefined) return baseFetch(input, init);
+    const response = await baseFetch(input, init);
+    if (!response.ok) return response;
+    if (watched !== undefined) {
+      return playlistResponse(await adFreePlaylist(url, watched, await response.text()), response);
+    }
+    const login = twitchChannelName(masterLogin ?? "");
+    if (login !== null) await watchMaster(login, response.clone());
+    return response;
+  };
+}

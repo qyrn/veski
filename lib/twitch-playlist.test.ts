@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  findMatchingVariant,
   hasAdSegments,
   liveSegmentsAfterLastAd,
   parseTwitchMaster,
-  rewriteTwitchMaster,
 } from "./twitch-playlist.ts";
 
 const MASTER = [
@@ -54,22 +54,57 @@ function mediaPlaylist(segments: string[][], adStartsAt?: number): string {
   ].join("\n");
 }
 
+const SITE_MASTER = [
+  "#EXTM3U",
+  '#EXT-X-STREAM-INF:BANDWIDTH=8042999,RESOLUTION=1920x1080,CODECS="avc1.4D401F,mp4a.40.2",FRAME-RATE=60.000,STABLE-VARIANT-ID="1080p60",IVS-NAME="1080p60"',
+  "https://euc12.playlist.ttvnw.net/v1/playlist/site-high.m3u8",
+  '#EXT-X-STREAM-INF:BANDWIDTH=627900,RESOLUTION=640x360,CODECS="avc1.4D401F,mp4a.40.2",FRAME-RATE=30.000,STABLE-VARIANT-ID="360p30"',
+  "https://euc12.playlist.ttvnw.net/v1/playlist/site-low.m3u8",
+].join("\n");
+
 describe("parseTwitchMaster", () => {
-  it("lists each quality with its media playlist", () => {
+  it("reads the older VIDEO names", () => {
     expect(parseTwitchMaster(MASTER)).toEqual([
-      { name: "1080p60", mediaUrl: "https://euc11.playlist.ttvnw.net/v1/playlist/high.m3u8" },
-      { name: "720p60", mediaUrl: "https://euc11.playlist.ttvnw.net/v1/playlist/mid.m3u8" },
+      {
+        name: "1080p60",
+        resolution: "1920x1080",
+        mediaUrl: "https://euc11.playlist.ttvnw.net/v1/playlist/high.m3u8",
+      },
+      {
+        name: "720p60",
+        resolution: "1280x720",
+        mediaUrl: "https://euc11.playlist.ttvnw.net/v1/playlist/mid.m3u8",
+      },
+    ]);
+  });
+
+  it("reads the stable variant ids of the site player", () => {
+    expect(parseTwitchMaster(SITE_MASTER).map((variant) => variant.name)).toEqual([
+      "1080p60",
+      "360p30",
     ]);
   });
 });
 
-describe("rewriteTwitchMaster", () => {
-  it("points every quality to the local server and keeps the tags", () => {
-    const rewritten = rewriteTwitchMaster(MASTER, (index) => `http://127.0.0.1/media/${index}`);
-    expect(rewritten).toContain("http://127.0.0.1/media/0");
-    expect(rewritten).toContain("http://127.0.0.1/media/1");
-    expect(rewritten).not.toContain("ttvnw.net/v1/playlist");
-    expect(rewritten).toContain('VIDEO="720p60"');
+describe("findMatchingVariant", () => {
+  const backups = parseTwitchMaster(MASTER);
+
+  it("finds the same quality by name, then by resolution", () => {
+    const [siteHigh] = parseTwitchMaster(SITE_MASTER);
+    if (siteHigh === undefined) throw new Error("fixture broken");
+    expect(findMatchingVariant(siteHigh, backups)?.mediaUrl).toContain("high.m3u8");
+    expect(findMatchingVariant({ ...siteHigh, name: "chunked" }, backups)?.mediaUrl).toContain(
+      "high.m3u8",
+    );
+  });
+
+  it("falls back to the closest height when the backup lacks the quality", () => {
+    const [siteHigh, siteLow] = parseTwitchMaster(SITE_MASTER);
+    if (siteHigh === undefined || siteLow === undefined) throw new Error("fixture broken");
+    const quadHd = { ...siteHigh, name: "1440p60", resolution: "2560x1440" };
+    expect(findMatchingVariant(quadHd, backups)?.mediaUrl).toContain("high.m3u8");
+    expect(findMatchingVariant(siteLow, backups)?.mediaUrl).toContain("mid.m3u8");
+    expect(findMatchingVariant(siteLow, [])).toBeNull();
   });
 });
 

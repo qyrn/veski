@@ -1,0 +1,130 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createAdFreeFetch } from "./twitch-ad-free-fetch.ts";
+
+const SITE_MASTER_URL = "https://usher.ttvnw.net/api/v2/channel/hls/nix.m3u8?token=site";
+const SITE_MEDIA_URL = "https://euc12.playlist.ttvnw.net/v1/playlist/site-1080.m3u8";
+
+const routes = new Map<string, string>();
+const gqlCalls: string[] = [];
+const reports: string[] = [];
+
+function master(mediaUrl: string, nameAttribute: string): string {
+  return [
+    "#EXTM3U",
+    `#EXT-X-STREAM-INF:BANDWIDTH=8042999,RESOLUTION=1920x1080,FRAME-RATE=60.000,${nameAttribute}="1080p60"`,
+    mediaUrl,
+  ].join("\n");
+}
+
+function playlist(...titles: string[]): string {
+  return [
+    "#EXTM3U",
+    "#EXT-X-MEDIA-SEQUENCE:100",
+    ...titles.flatMap((title, index) => [
+      `#EXTINF:2.000,${title}`,
+      `https://cdn.ttvnw.net/${title}-${index}.mp4`,
+    ]),
+  ].join("\n");
+}
+
+function backupMediaUrl(playerType: string): string {
+  return `https://euc11.playlist.ttvnw.net/v1/playlist/${playerType}-1080.m3u8`;
+}
+
+async function fakeTwitch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = input instanceof Request ? input.url : String(input);
+  if (url === "https://gql.twitch.tv/gql") {
+    const { query } = JSON.parse(String(init?.body)) as { query: string };
+    const playerType = /playerType: "(\w+)"/.exec(query)?.[1] ?? "";
+    gqlCalls.push(playerType);
+    const value = JSON.stringify({ expires: Date.now() / 1000 + 1200, player_type: playerType });
+    return Response.json({
+      data: { streamPlaybackAccessToken: { value, signature: playerType } },
+    });
+  }
+  if (url.startsWith("https://usher.ttvnw.net/api/channel/hls/nix.m3u8")) {
+    const playerType = new URL(url).searchParams.get("sig") ?? "";
+    return new Response(master(backupMediaUrl(playerType), "VIDEO"));
+  }
+  const body =
+    url === SITE_MASTER_URL ? master(SITE_MEDIA_URL, "STABLE-VARIANT-ID") : routes.get(url);
+  return body === undefined ? new Response("", { status: 404 }) : new Response(body);
+}
+
+async function openLive(): Promise<() => Promise<string>> {
+  const adFreeFetch = createAdFreeFetch(fakeTwitch, (message) => reports.push(message));
+  await adFreeFetch(SITE_MASTER_URL);
+  return async () => (await adFreeFetch(SITE_MEDIA_URL)).text();
+}
+
+describe("createAdFreeFetch", () => {
+  beforeEach(() => {
+    routes.clear();
+    gqlCalls.length = 0;
+    reports.length = 0;
+    vi.restoreAllMocks();
+  });
+
+  it("leaves Twitch's own playlist alone while it has no ad", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    expect(await nextPlaylist()).toBe(playlist("live", "live"));
+    expect(gqlCalls).toEqual([]);
+    expect(reports).toEqual(["nix 1080p60 twitch"]);
+  });
+
+  it("serves the same quality from embed when Twitch's playlist has an ad", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("embed"), playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    expect(await nextPlaylist()).toBe(playlist("live", "live"));
+    expect(gqlCalls).toEqual(["embed"]);
+    expect(reports).toEqual(["nix 1080p60 embed"]);
+  });
+
+  it("reuses the backup token on the next reloads", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("embed"), playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    await nextPlaylist();
+    await nextPlaylist();
+    expect(gqlCalls).toEqual(["embed"]);
+  });
+
+  it("tries popout then frontpage when embed has the ad too", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("embed"), playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("popout"), playlist("live", "Amazon|1"));
+    routes.set(backupMediaUrl("frontpage"), playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    expect(await nextPlaylist()).toBe(playlist("live", "live"));
+    expect(reports).toEqual(["nix 1080p60 frontpage"]);
+  });
+
+  it("cuts the ad out when every version has it", async () => {
+    for (const url of [SITE_MEDIA_URL, ...["embed", "popout", "frontpage"].map(backupMediaUrl)]) {
+      routes.set(url, playlist("Amazon|1", "live"));
+    }
+    const nextPlaylist = await openLive();
+    const served = await nextPlaylist();
+    expect(served).not.toContain("Amazon");
+    expect(served).toContain("#EXT-X-MEDIA-SEQUENCE:101");
+  });
+
+  it("holds the last clean playlist while the ad is still running everywhere", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    const clean = await nextPlaylist();
+    for (const url of [SITE_MEDIA_URL, ...["embed", "popout", "frontpage"].map(backupMediaUrl)]) {
+      routes.set(url, playlist("live", "Amazon|1"));
+    }
+    expect(await nextPlaylist()).toBe(clean);
+    expect(reports).toEqual(["nix 1080p60 twitch", "nix 1080p60 frozen"]);
+  });
+
+  it("lets every other request through untouched", async () => {
+    const adFreeFetch = createAdFreeFetch(fakeTwitch, () => undefined);
+    routes.set("https://cdn.ttvnw.net/segment.mp4", "bytes");
+    expect(await (await adFreeFetch("https://cdn.ttvnw.net/segment.mp4")).text()).toBe("bytes");
+  });
+});

@@ -1,5 +1,6 @@
 export interface TwitchVariant {
-  name: string;
+  name: string | null;
+  resolution: string | null;
   mediaUrl: string;
 }
 
@@ -14,7 +15,12 @@ interface ParsedMediaPlaylist {
   segments: MediaSegment[];
 }
 
-const VARIANT_NAME_PATTERN = /VIDEO="([^"]+)"/;
+const VARIANT_NAME_PATTERNS = [
+  /STABLE-VARIANT-ID="([^"]+)"/,
+  /IVS-NAME="([^"]+)"/,
+  /VIDEO="([^"]+)"/,
+];
+const RESOLUTION_PATTERN = /RESOLUTION=(\d+x\d+)/;
 const MEDIA_SEQUENCE_TAG = "#EXT-X-MEDIA-SEQUENCE:";
 const MAP_TAG = "#EXT-X-MAP:";
 const SEGMENT_START_TAGS = ["#EXT-X-PROGRAM-DATE-TIME", "#EXTINF", "#EXT-X-DISCONTINUITY"];
@@ -32,35 +38,50 @@ function splitLines(text: string): string[] {
   return text.split(/\r?\n/).map((line) => line.trim());
 }
 
+function variantName(streamInfo: string): string | null {
+  for (const pattern of VARIANT_NAME_PATTERNS) {
+    const name = pattern.exec(streamInfo)?.[1];
+    if (name !== undefined) return name;
+  }
+  return null;
+}
+
 export function parseTwitchMaster(text: string): TwitchVariant[] {
   const lines = splitLines(text);
   const variants: TwitchVariant[] = [];
   lines.forEach((line, index) => {
     if (!line.startsWith("#EXT-X-STREAM-INF:")) return;
-    const name = VARIANT_NAME_PATTERN.exec(line)?.[1];
     const mediaUrl = lines[index + 1];
-    if (name !== undefined && mediaUrl !== undefined && isUriLine(mediaUrl)) {
-      variants.push({ name, mediaUrl });
-    }
+    if (mediaUrl === undefined || !isUriLine(mediaUrl)) return;
+    variants.push({
+      name: variantName(line),
+      resolution: RESOLUTION_PATTERN.exec(line)?.[1] ?? null,
+      mediaUrl,
+    });
   });
   return variants;
 }
 
-export function rewriteTwitchMaster(
-  text: string,
-  uriForVariant: (variantIndex: number) => string,
-): string {
-  let variantIndex = 0;
-  let previousLine = "";
-  const rewritten = splitLines(text).map((line) => {
-    const isVariantUri = previousLine.startsWith("#EXT-X-STREAM-INF:") && isUriLine(line);
-    previousLine = line;
-    if (!isVariantUri) return line;
-    const uri = uriForVariant(variantIndex);
-    variantIndex += 1;
-    return uri;
-  });
-  return rewritten.join("\n");
+function heightOf(variant: TwitchVariant): number {
+  return Number(variant.resolution?.split("x")[1] ?? "0");
+}
+
+export function findMatchingVariant(
+  wanted: TwitchVariant,
+  candidates: readonly TwitchVariant[],
+): TwitchVariant | null {
+  const sameName = candidates.find(
+    (candidate) => wanted.name !== null && candidate.name === wanted.name,
+  );
+  const sameResolution = candidates.find(
+    (candidate) => wanted.resolution !== null && candidate.resolution === wanted.resolution,
+  );
+  const wantedHeight = heightOf(wanted);
+  const [closest] = [...candidates].sort(
+    (first, second) =>
+      Math.abs(heightOf(first) - wantedHeight) - Math.abs(heightOf(second) - wantedHeight),
+  );
+  return sameName ?? sameResolution ?? closest ?? null;
 }
 
 function isAdTitle(extinfLine: string): boolean {

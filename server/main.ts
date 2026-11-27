@@ -4,15 +4,25 @@ import { SERVER_HOST, SERVER_PORT } from "../lib/server-address.ts";
 import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
 import { buildStreamCatalog } from "./catalog-builder.ts";
 import { classifyResolveFailure } from "./failure-kind.ts";
-import { isRequestFromExtension, sendJson } from "./http-replies.ts";
 import { prefetchVideo } from "./prefetch-queue.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
 import { serveSubtitle } from "./subtitle-proxy.ts";
-import { handleTwitchRequest } from "./twitch-routes.ts";
 import { isResolvedOrPending, resolveVideo } from "./youtube-resolver.ts";
 
+const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
 const TOKEN_PATH_PATTERN = /^\/(stream|subtitle)\/([0-9a-f]{32})$/;
+
+function sendJson(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(body));
+}
+
+function isRequestFromExtension(request: IncomingMessage): boolean {
+  const { origin } = request.headers;
+  if (origin !== undefined) return origin.startsWith(EXTENSION_ORIGIN_PREFIX);
+  return request.headers["sec-fetch-site"] === "none";
+}
 
 function handlePrefetch(request: IncomingMessage, response: ServerResponse, url: URL): void {
   const videoId = url.searchParams.get("v") ?? "";
@@ -70,10 +80,6 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
   }
   if (url.pathname === "/resolve") {
     await handleResolve(request, response, url);
-    return;
-  }
-  if (url.pathname.startsWith("/twitch/")) {
-    await handleTwitchRequest(request, response, url);
     return;
   }
   const [, route, token] = TOKEN_PATH_PATTERN.exec(url.pathname) ?? [];

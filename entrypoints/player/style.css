@@ -467,7 +467,6 @@ video::cue {
 
 .player.is-live .time,
 .player.is-live .progress,
-.player.is-live .control-settings,
-.player.is-twitch #next-button {
+.player.is-live .control-settings {
   display: none;
 }

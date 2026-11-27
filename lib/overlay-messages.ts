@@ -1,5 +1,7 @@
 import { type FailureKind, isFailureKind } from "./playback-failure.ts";
 
+export const YOUTUBE_ORIGIN = "https://www.youtube.com";
+
 export const FORWARDED_PLAYER_KEYS = [
   "k",
   " ",

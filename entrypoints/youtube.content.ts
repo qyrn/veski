@@ -3,7 +3,6 @@ import {
   readBridgeReport,
   sendBridgeCommand,
 } from "../lib/bridge-protocol.ts";
-import { isEditableTarget } from "../lib/editable-target.ts";
 import { showFallbackToast } from "../lib/fallback-toast.ts";
 import {
   isForwardedPlayerKey,
@@ -16,6 +15,7 @@ import {
   findMoviePlayer,
   goToNextVideo,
   goToNextVideoIfYoutubeWould,
+  isEditableTarget,
   isYoutubeMainVideo,
   muteYoutubeMainVideo,
   toggleTheaterMode,
@@ -36,6 +36,7 @@ const OVERLAY_STYLE = [
   "margin:0",
   "border:0",
   "overflow:hidden",
+  "z-index:2000",
   "background:#000",
 ].join(";");
 
@@ -117,7 +118,7 @@ export default defineContentScript({
       switch (event.data.type) {
         case "veski:failed":
           console.warn(`veski handed the video back to YouTube: ${event.data.detail}`);
-          showFallbackToast(event.data.kind, "youtube");
+          showFallbackToast(event.data.kind);
           leaveVideoToYoutube();
           return;
         case "veski:state":

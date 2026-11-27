@@ -70,6 +70,7 @@ const reportFailure = (kind: FailureKind, detail: string): void =>
   notifyPage({ type: "veski:failed", kind, detail });
 
 let subtitles: SubtitleControl | null = null;
+let leadingMediaElement = (): HTMLMediaElement => video;
 
 const controls: ControlBar = mountControlBar(video, {
   onNext: () => notifyPage({ type: "veski:next" }),
@@ -153,7 +154,7 @@ async function startPlayback(): Promise<void> {
   const bestOption = rankedOptions[0];
   if (bestOption === undefined) throw new Error("no playable video stream");
 
-  syncAudioToVideo(video, audio);
+  leadingMediaElement = syncAudioToVideo(video, audio);
   rememberVolume(video);
   subtitles = mountSubtitles(video, catalog.subtitles);
   controls.setSeekPreview(catalog.chapters, catalog.storyboard);
@@ -185,10 +186,11 @@ function listenToPageMessages(): void {
 }
 
 function reportPlaybackState(): void {
+  const clock = leadingMediaElement();
   notifyPage({
     type: "veski:state",
-    time: video.currentTime,
-    paused: video.paused,
+    time: clock.currentTime,
+    paused: clock.paused,
     rate: video.playbackRate,
     live: requireElement("player", HTMLElement).classList.contains("is-live"),
   });
@@ -197,6 +199,9 @@ function reportPlaybackState(): void {
 function shareStateWithYoutube(): void {
   for (const eventName of ["play", "pause", "seeked", "ratechange"]) {
     video.addEventListener(eventName, reportPlaybackState);
+  }
+  for (const eventName of ["play", "pause"]) {
+    audio.addEventListener(eventName, reportPlaybackState);
   }
   window.setInterval(reportPlaybackState, STATE_REPORT_INTERVAL_MS);
 }

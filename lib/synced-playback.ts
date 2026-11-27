@@ -3,8 +3,27 @@ const HARD_RESYNC_THRESHOLD_SECONDS = 0.3;
 const SOFT_RESYNC_THRESHOLD_SECONDS = 0.03;
 const MAX_RATE_CORRECTION = 0.05;
 
-export function syncAudioToVideo(video: HTMLVideoElement, audio: HTMLAudioElement): void {
+export function syncAudioToVideo(
+  video: HTMLVideoElement,
+  audio: HTMLAudioElement,
+): () => HTMLMediaElement {
   let videoPausedForAudio = false;
+  let audioLeads = false;
+
+  const audioShouldLeadWhileHidden = (): boolean =>
+    document.visibilityState === "hidden" &&
+    video.paused &&
+    !video.ended &&
+    !audio.paused &&
+    !videoPausedForAudio;
+
+  const handLeadBackToVideo = (): void => {
+    if (!audioLeads) return;
+    audioLeads = false;
+    const audioWasPlaying = !audio.paused;
+    video.currentTime = audio.currentTime;
+    if (audioWasPlaying) video.play().catch(() => undefined);
+  };
 
   const playAudioIfVideoRuns = (): void => {
     if (!video.paused && !video.ended) {
@@ -39,7 +58,14 @@ export function syncAudioToVideo(video: HTMLVideoElement, audio: HTMLAudioElemen
   };
 
   const listeners: Array<[EventTarget, string, () => void]> = [
-    [video, "play", playAudioIfVideoRuns],
+    [
+      video,
+      "play",
+      () => {
+        handLeadBackToVideo();
+        playAudioIfVideoRuns();
+      },
+    ],
     [
       video,
       "playing",
@@ -52,7 +78,12 @@ export function syncAudioToVideo(video: HTMLVideoElement, audio: HTMLAudioElemen
       video,
       "pause",
       () => {
-        if (!videoPausedForAudio) audio.pause();
+        if (videoPausedForAudio) return;
+        if (audioShouldLeadWhileHidden()) {
+          audioLeads = true;
+          return;
+        }
+        audio.pause();
       },
     ],
     [video, "waiting", () => audio.pause()],
@@ -98,10 +129,18 @@ export function syncAudioToVideo(video: HTMLVideoElement, audio: HTMLAudioElemen
         video.play().catch(() => undefined);
       },
     ],
+    [
+      document,
+      "visibilitychange",
+      () => {
+        if (document.visibilityState === "visible") handLeadBackToVideo();
+      },
+    ],
   ];
 
   for (const [target, eventName, listener] of listeners) {
     target.addEventListener(eventName, listener);
   }
   window.setInterval(correctDrift, DRIFT_CHECK_INTERVAL_MS);
+  return () => (audioLeads || audioShouldLeadWhileHidden() ? audio : video);
 }

@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import {
   type ParsedLiveInfo,
   type ParsedVideoInfo,
@@ -7,11 +5,8 @@ import {
   type UpstreamFormat,
 } from "./youtube-formats.ts";
 import type { UpstreamSubtitle } from "./youtube-subtitles.ts";
+import { fetchVideoJson } from "./yt-dlp-runner.ts";
 
-const runFile = promisify(execFile);
-
-const YT_DLP_TIMEOUT_MS = 45_000;
-const YT_DLP_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 const EXPIRY_SAFETY_MARGIN_MS = 10 * 60 * 1000;
 
 type ResolvedInfo = ParsedVideoInfo | ParsedLiveInfo;
@@ -37,18 +32,7 @@ function dropExpiredEntries(nowMs: number): void {
 }
 
 async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
-  const { stdout } = await runFile(
-    "yt-dlp",
-    [
-      "--dump-single-json",
-      "--no-warnings",
-      "--no-playlist",
-      "--",
-      `https://www.youtube.com/watch?v=${videoId}`,
-    ],
-    { timeout: YT_DLP_TIMEOUT_MS, maxBuffer: YT_DLP_MAX_OUTPUT_BYTES },
-  );
-  const info = parseVideoInfo(JSON.parse(stdout));
+  const info = parseVideoInfo(await fetchVideoJson(videoId));
   const nowMs = Date.now();
   dropExpiredEntries(nowMs);
   cachedInfoByVideoId.set(videoId, {

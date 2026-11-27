@@ -1,0 +1,72 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { SERVER_HOST, SERVER_PORT } from "../lib/server-address.ts";
+import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
+import { buildStreamCatalog } from "./catalog-builder.ts";
+import { serveStream } from "./stream-proxy.ts";
+import { findStream } from "./stream-registry.ts";
+import { resolveVideo } from "./youtube-resolver.ts";
+
+const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
+const STREAM_PATH_PATTERN = /^\/stream\/([0-9a-f]{32})$/;
+
+function sendJson(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(body));
+}
+
+function isRequestFromExtension(request: IncomingMessage): boolean {
+  const { origin } = request.headers;
+  if (origin !== undefined) return origin.startsWith(EXTENSION_ORIGIN_PREFIX);
+  return request.headers["sec-fetch-site"] === "none";
+}
+
+async function handleResolve(
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): Promise<void> {
+  if (!isRequestFromExtension(request)) {
+    sendJson(response, 403, { error: "forbidden origin" });
+    return;
+  }
+  const videoId = url.searchParams.get("v") ?? "";
+  if (!isYoutubeVideoId(videoId)) {
+    sendJson(response, 400, { error: "invalid video id" });
+    return;
+  }
+  try {
+    sendJson(response, 200, buildStreamCatalog(videoId, await resolveVideo(videoId)));
+  } catch (error) {
+    console.error(`resolve ${videoId} failed:`, error);
+    sendJson(response, 502, { error: "resolution failed" });
+  }
+}
+
+async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  if (request.method !== "GET") {
+    response.writeHead(405).end();
+    return;
+  }
+  const url = new URL(request.url ?? "/", `http://${SERVER_HOST}`);
+  if (url.pathname === "/resolve") {
+    await handleResolve(request, response, url);
+    return;
+  }
+  const streamToken = STREAM_PATH_PATTERN.exec(url.pathname)?.[1];
+  const target = streamToken === undefined ? undefined : findStream(streamToken);
+  if (target === undefined) {
+    response.writeHead(404).end();
+    return;
+  }
+  await serveStream(target, request, response);
+}
+
+createServer((request, response) => {
+  handleRequest(request, response).catch((error: unknown) => {
+    console.error("request failed:", error);
+    if (!response.headersSent) response.writeHead(500);
+    response.end();
+  });
+}).listen(SERVER_PORT, SERVER_HOST, () => {
+  console.log(`veski server listening on ${SERVER_HOST}:${SERVER_PORT}`);
+});

@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { parseVideoInfo } from "./youtube-formats.ts";
+
+const EXPIRE_SECONDS = 1_900_000_000;
+
+function rawFormat(fields: Record<string, unknown>): Record<string, unknown> {
+  return {
+    protocol: "https",
+    url: `https://rr1.googlevideo.com/videoplayback?expire=${EXPIRE_SECONDS}&itag=${fields.format_id}`,
+    filesize: 1000,
+    http_headers: { "User-Agent": "test-agent" },
+    ...fields,
+  };
+}
+
+const videoFormat = (fields: Record<string, unknown>) =>
+  rawFormat({
+    acodec: "none",
+    dynamic_range: "SDR",
+    width: 1920,
+    height: 1080,
+    fps: 60,
+    tbr: 2000,
+    container: "webm_dash",
+    vcodec: "vp9",
+    ...fields,
+  });
+
+const audioFormat = (fields: Record<string, unknown>) =>
+  rawFormat({ vcodec: "none", container: "webm_dash", acodec: "opus", abr: 128, ...fields });
+
+describe("parseVideoInfo", () => {
+  it("keeps SDR video-only streams and skips muxed, HDR and DRM ones", () => {
+    const info = parseVideoInfo({
+      title: "Clip",
+      formats: [
+        videoFormat({ format_id: "303" }),
+        videoFormat({ format_id: "337", dynamic_range: "HDR10" }),
+        videoFormat({ format_id: "999", has_drm: true }),
+        rawFormat({ format_id: "18", vcodec: "avc1", acodec: "mp4a.40.2", container: "mp4" }),
+        audioFormat({ format_id: "251" }),
+      ],
+    });
+    expect(info.videoFormats.map((format) => format.formatId)).toEqual(["303"]);
+    expect(info.videoFormats[0]).toMatchObject({
+      mimeType: "video/webm",
+      bitrate: 2_000_000,
+      expiresAtMs: EXPIRE_SECONDS * 1000,
+      headers: { "User-Agent": "test-agent" },
+    });
+  });
+
+  it("prefers the original language, then Opus, then bitrate, and skips DRC audio", () => {
+    const info = parseVideoInfo({
+      formats: [
+        videoFormat({ format_id: "303" }),
+        audioFormat({ format_id: "251-drc", abr: 300 }),
+        audioFormat({ format_id: "140", acodec: "mp4a.40.2", container: "m4a_dash", abr: 130 }),
+        audioFormat({ format_id: "251", abr: 128 }),
+        audioFormat({ format_id: "251-1", abr: 200, language_preference: -1 }),
+      ],
+    });
+    expect(info.audioFormat.formatId).toBe("251");
+  });
+
+  it("fails when no separate audio stream exists", () => {
+    expect(() => parseVideoInfo({ formats: [videoFormat({ format_id: "303" })] })).toThrow();
+  });
+});

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { SERVER_HOST, SERVER_PORT } from "../lib/server-address.ts";
 import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
 import { buildStreamCatalog } from "./catalog-builder.ts";
+import { prefetchVideo } from "./prefetch-queue.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
 import { serveSubtitle } from "./subtitle-proxy.ts";
@@ -19,6 +20,16 @@ function isRequestFromExtension(request: IncomingMessage): boolean {
   const { origin } = request.headers;
   if (origin !== undefined) return origin.startsWith(EXTENSION_ORIGIN_PREFIX);
   return request.headers["sec-fetch-site"] === "none";
+}
+
+function handlePrefetch(request: IncomingMessage, response: ServerResponse, url: URL): void {
+  const videoId = url.searchParams.get("v") ?? "";
+  if (!isRequestFromExtension(request) || !isYoutubeVideoId(videoId)) {
+    response.writeHead(400).end();
+    return;
+  }
+  prefetchVideo(videoId);
+  response.writeHead(202).end();
 }
 
 async function handleResolve(
@@ -53,6 +64,10 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
     return;
   }
   const url = new URL(request.url ?? "/", `http://${SERVER_HOST}`);
+  if (url.pathname === "/prefetch") {
+    handlePrefetch(request, response, url);
+    return;
+  }
   if (url.pathname === "/resolve") {
     await handleResolve(request, response, url);
     return;

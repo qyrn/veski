@@ -42,6 +42,12 @@ async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
   return info;
 }
 
+export function isResolvedOrPending(videoId: string): boolean {
+  const cached = cachedInfoByVideoId.get(videoId);
+  const fresh = cached !== undefined && cached.validUntilMs > Date.now();
+  return fresh || pendingResolutionByVideoId.has(videoId);
+}
+
 export async function resolveVideo(
   videoId: string,
   { bypassCache }: { bypassCache: boolean } = { bypassCache: false },

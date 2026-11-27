@@ -35,6 +35,10 @@ Le reste de la page bouge pas : commentaires, recommandations, playlist. Un clic
 | `f` ou double-clic | Plein écran                       |
 | `t`                | Mode cinéma de YouTube            |
 
+## ⚡ Ça démarre tout de suite
+
+YouTube impose quelques secondes d'attente avant de laisser lire une vidéo qu'on vient de demander. Du coup Veski s'en occupe avant ton clic : dès que ta souris s'arrête sur une miniature ou un titre, la vidéo se prépare en fond, et sur une page de vidéo, la suivante et les premières recommandations sont déjà prêtes. Quand tu cliques sur une vidéo préparée, elle démarre en moins d'une seconde. Sinon, t'as la miniature et le rond de chargement tout de suite, le temps que ça arrive.
+
 ## ⚙️ Qualité, vitesse et sous-titres
 
 La roue crantée ouvre les réglages, comme sur YouTube. Dans Qualité, chaque définition affiche aussi son codec (AV1, VP9 ou H.264), et tu peux en changer en pleine lecture sans que la vidéo reparte du début. Auto reprend la meilleure.
@@ -71,7 +75,9 @@ Le plus important, c'est yt-dlp : YouTube change souvent ses protections, et un 
 
 ## 🔒 Et tes données ?
 
-Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, exactement comme le site le ferait, et les vidéos passent par le serveur local avant d'arriver dans le lecteur. Rien n'est écrit sur ton disque : les infos des vidéos restent en mémoire et partent quand le serveur s'arrête.
+Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, exactement comme le site le ferait, et les vidéos passent par le serveur local avant d'arriver dans le lecteur. Avec le préchargement, YouTube voit aussi passer les vidéos que tu survoles, pas seulement celles que tu ouvres (15 par minute au plus).
+
+Quand YouTube demande de prouver qu'on n'est pas un robot, yt-dlp réessaie avec ta session YouTube de Chrome. Les cookies sont lus en local via KWallet et partent seulement vers YouTube, comme quand ton navigateur charge la page. Une copie reste 30 minutes dans `/run/user/<ton uid>/veski/`, un dossier en mémoire qui n'est lisible que par toi et qui se vide quand tu te déconnectes. Le reste ne touche pas ton disque : les infos des vidéos restent en mémoire et partent quand le serveur s'arrête.
 
 L'extension garde juste ton volume et ta langue de sous-titres, dans le stockage local de Chrome.
 
@@ -86,7 +92,7 @@ Veski a pas réussi à lire la vidéo et a rendu la main à YouTube. La raison e
 <details>
 <summary><b>« Sign in to confirm you’re not a bot » dans les logs du serveur</b></summary>
 <br />
-YouTube a repéré trop de requêtes depuis ton adresse et demande une connexion. Ça se débloque en général tout seul après un moment. Tu peux lire les logs avec <code>journalctl --user -u veski -f</code>.
+YouTube a repéré trop de requêtes depuis ton adresse. Veski réessaie tout seul avec ta session Chrome (la ligne « retrying with the Chrome session » le confirme). Si ça échoue quand même, vérifie que t'es bien connecté à YouTube dans Chrome et que KWallet est ouvert. Les logs : <code>journalctl --user -u veski -f</code>.
 </details>
 
 <details>

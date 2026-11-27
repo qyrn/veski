@@ -42,6 +42,7 @@ function describeOption(option: VideoStreamOption): string {
 const video = requireElement("video", HTMLVideoElement);
 const audio = requireElement("audio", HTMLAudioElement);
 let currentVideoOption: VideoStreamOption | null = null;
+const LIVE_STARTING_BANDWIDTH = 8_000_000;
 
 const reportFailure = (reason: string): void => notifyPage({ type: "veski:failed", reason });
 
@@ -89,10 +90,17 @@ function mountSettings(levels: QualityLevel[], subtitleControl: SubtitleControl)
   );
 }
 
-function playLiveStream(catalog: LiveCatalog): void {
+async function playLiveStream(catalog: LiveCatalog): Promise<void> {
+  const { default: Hls } = await import("hls.js");
+  if (!Hls.isSupported()) throw new Error("hls.js is not supported here");
   requireElement("player", HTMLElement).classList.add("is-live");
   rememberVolume(video);
-  video.src = catalog.manifestUrl;
+  const hls = new Hls({ abrEwmaDefaultEstimate: LIVE_STARTING_BANDWIDTH });
+  hls.on(Hls.Events.ERROR, (_event, data) => {
+    if (data.fatal) reportFailure(`live ${data.type}: ${data.details}`);
+  });
+  hls.loadSource(catalog.manifestUrl);
+  hls.attachMedia(video);
   video.play().catch(() => undefined);
 }
 
@@ -104,7 +112,7 @@ async function startPlayback(): Promise<void> {
   if (catalog.thumbnailUrl !== null) video.poster = catalog.thumbnailUrl;
   document.title = catalog.title;
   if (catalog.kind === "live") {
-    playLiveStream(catalog);
+    await playLiveStream(catalog);
     return;
   }
   const rankedOptions = await rankPlayableVideoOptions(
@@ -157,10 +165,9 @@ function listenToOwnKeys(): void {
 function reportMediaFailure(event: Event): void {
   const failedElement = event.currentTarget;
   if (!(failedElement instanceof HTMLMediaElement)) return;
-  const source =
-    failedElement === video && currentVideoOption !== null
-      ? `video ${describeOption(currentVideoOption)}`
-      : "audio";
+  const videoDescription =
+    currentVideoOption === null ? "live" : describeOption(currentVideoOption);
+  const source = failedElement === video ? `video ${videoDescription}` : "audio";
   reportFailure(`${source} error ${failedElement.error?.code}: ${failedElement.error?.message}`);
 }
 

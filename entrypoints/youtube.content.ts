@@ -10,7 +10,7 @@ import {
   type PageToPlayerMessage,
 } from "../lib/overlay-messages.ts";
 import { pinFrameOver } from "../lib/overlay-placement.ts";
-import { relaySponsorBlockBar } from "../lib/sponsorblock-bar.ts";
+import { relaySponsorBlockSegments } from "../lib/sponsorblock-relay.ts";
 import { startVideoPrefetcher } from "../lib/video-prefetcher.ts";
 import {
   findMoviePlayer,
@@ -75,11 +75,15 @@ export default defineContentScript({
       overlay.frame.src = frameUrl.href;
       pinFrameOver(overlay.frame, findMoviePlayer, overlay.mountAbort.signal);
       hideStallToastsWhileActive(overlay.mountAbort.signal);
-      relaySponsorBlockBar((segments) => {
-        if (!overlay.playerStarted) return false;
-        postToPlayer({ type: "veski:sponsorblock-bar", segments });
-        return true;
-      }, overlay.mountAbort.signal);
+      relaySponsorBlockSegments(
+        videoId,
+        (segments) => {
+          if (!overlay.playerStarted) return false;
+          postToPlayer({ type: "veski:sponsorblock-bar", segments });
+          return true;
+        },
+        overlay.mountAbort.signal,
+      );
       document.body.append(overlay.frame);
       muteYoutubeMainVideo();
     };

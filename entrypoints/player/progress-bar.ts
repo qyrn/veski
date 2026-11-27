@@ -1,6 +1,6 @@
 import { formatTime } from "../../lib/format-time.ts";
 import { chapterAt, storyboardFrameAt } from "../../lib/seek-preview.ts";
-import type { SponsorBlockSegment } from "../../lib/sponsorblock-bar.ts";
+import type { SponsorBlockSegment } from "../../lib/sponsorblock-segments.ts";
 import type { Chapter, Storyboard } from "../../lib/stream-catalog.ts";
 import { requireElement } from "./dom.ts";
 
@@ -41,6 +41,7 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
   const chapterGaps = requireElement("progress-chapters", HTMLElement);
   const sponsorBlockLayer = requireElement("progress-sponsorblock", HTMLElement);
   let chapters: readonly Chapter[] = [];
+  let sponsorBlockSegments: readonly SponsorBlockSegment[] = [];
   let storyboard: Storyboard | null = null;
   let scrubFraction: number | null = null;
 
@@ -95,6 +96,21 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
     );
   };
 
+  const drawSponsorBlockSegments = (): void => {
+    const duration = playableDuration(video);
+    if (duration <= 0) return;
+    sponsorBlockLayer.replaceChildren(
+      ...sponsorBlockSegments.map((segment) => {
+        const mark = document.createElement("div");
+        mark.className = "progress-sponsorblock-segment";
+        mark.style.left = toPercent(segment.start / duration);
+        mark.style.width = toPercent((segment.end - segment.start) / duration);
+        mark.style.backgroundColor = segment.color;
+        return mark;
+      }),
+    );
+  };
+
   const refresh = (): void => {
     const duration = playableDuration(video);
     if (scrubFraction === null) {
@@ -140,7 +156,10 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
     if (scrubFraction === null) tooltip.hidden = true;
   });
 
-  video.addEventListener("durationchange", drawChapterGaps);
+  video.addEventListener("durationchange", () => {
+    drawChapterGaps();
+    drawSponsorBlockSegments();
+  });
 
   return {
     refresh,
@@ -150,17 +169,8 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
       drawChapterGaps();
     },
     setSponsorBlockSegments(segments) {
-      sponsorBlockLayer.replaceChildren(
-        ...segments.map((segment) => {
-          const mark = document.createElement("div");
-          mark.className = "progress-sponsorblock-segment";
-          mark.style.left = toPercent(segment.start);
-          mark.style.width = toPercent(segment.end - segment.start);
-          mark.style.backgroundColor = segment.color;
-          mark.style.opacity = String(segment.opacity);
-          return mark;
-        }),
-      );
+      sponsorBlockSegments = segments;
+      drawSponsorBlockSegments();
     },
   };
 }

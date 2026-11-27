@@ -300,6 +300,7 @@ video::cue {
   position: absolute;
   top: 0;
   bottom: 0;
+  opacity: 0.7;
 }
 
 .progress-chapters {

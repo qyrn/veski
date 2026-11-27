@@ -86,34 +86,33 @@ async function checkSponsorBlockSkip(page: Page): Promise<void> {
 }
 
 async function checkSponsorBlockBar(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const previewBar = document.createElement("ul");
-    previewBar.id = "previewbar";
-    const segment = document.createElement("li");
-    segment.className = "previewbar";
-    Object.assign(segment.style, {
-      left: "20%",
-      right: "70%",
-      backgroundColor: "rgb(0, 212, 0)",
-      opacity: "0.7",
-    });
-    previewBar.append(segment);
-    document.querySelector("#movie_player")?.append(previewBar);
-  });
+  await page.route("https://sponsor.ajay.app/api/skipSegments/**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify([
+        { videoID: BIG_BUCK_BUNNY, segments: [{ category: "sponsor", segment: [60, 120] }] },
+      ]),
+    }),
+  );
+  await page.addStyleTag({ content: ":root { --sb-category-sponsor: #00d400; }" });
+  const mark = playerFrame(page).locator(".progress-sponsorblock-segment");
   await waitUntil(
     page,
-    async () => (await playerFrame(page).locator(".progress-sponsorblock-segment").count()) === 1,
+    async () => (await mark.count()) === 1,
     "the SponsorBlock segment to show on Veski's bar",
   );
-  const shown = await playerFrame(page).evaluate(() => {
-    const mark = document.querySelector<HTMLElement>(".progress-sponsorblock-segment");
-    return mark === null ? null : { left: mark.style.left, width: mark.style.width };
-  });
-  expectThat(
-    shown?.left === "20%" && shown.width.startsWith("10"),
-    `SponsorBlock's bar is copied on Veski's bar (${JSON.stringify(shown)})`,
+  const shown = await mark.evaluate((element) => ({
+    left: Number.parseFloat(element.style.left),
+    color: getComputedStyle(element).backgroundColor,
+  }));
+  const duration = await playerFrame(page).evaluate(
+    () => document.querySelector("video")?.duration ?? 0,
   );
-  await page.evaluate(() => document.getElementById("previewbar")?.remove());
+  expectThat(
+    Math.abs(shown.left - (60 / duration) * 100) < 0.1 && shown.color === "rgb(0, 212, 0)",
+    `the sponsor shows in SponsorBlock's green at 1:00 (${JSON.stringify(shown)})`,
+  );
 }
 
 async function checkFarSeek(page: Page): Promise<void> {

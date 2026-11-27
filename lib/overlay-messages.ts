@@ -1,5 +1,5 @@
 import { type FailureKind, isFailureKind } from "./playback-failure.ts";
-import { isSponsorBlockSegment, type SponsorBlockSegment } from "./sponsorblock-bar.ts";
+import { isSponsorBlockSegment, type SponsorBlockSegment } from "./sponsorblock-segments.ts";
 
 export const YOUTUBE_ORIGIN = "https://www.youtube.com";
 

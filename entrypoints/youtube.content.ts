@@ -190,6 +190,7 @@ export default defineContentScript({
     );
 
     document.addEventListener("yt-navigate-finish", syncOverlayWithUrl);
+    syncOverlayWithUrl();
     startVideoPrefetcher((message) => {
       browser.runtime.sendMessage(message).catch(() => undefined);
     });

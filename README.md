@@ -1,0 +1,139 @@
+<div align="center">
+
+<img src="public/icon/128.png" width="110" height="110" alt="Icône Veski" />
+
+# Veski
+
+Une extension Chrome qui lit les vidéos YouTube sans pub, dans un lecteur posé par-dessus celui de YouTube.
+
+[![Chrome](https://img.shields.io/badge/Chrome-extension-ffb020?style=for-the-badge)](#-installation)
+[![Linux](https://img.shields.io/badge/Linux-serveur%20local-15171d?style=for-the-badge)](#-installation)
+
+<br />
+
+<img src="docs/hero.png" width="600" alt="Le lecteur de Veski sur une page YouTube : Big Buck Bunny en pause, avec la barre de contrôles en bas et la progression en ambre" />
+
+</div>
+
+<br />
+
+J'en avais marre des pubs YouTube depuis que j'ai plus Premium. Alors j'ai fait Veski : quand tu ouvres une vidéo, un lecteur à moi se pose par-dessus celui de YouTube et lit la vidéo depuis un petit serveur sur ta machine, du coup la pub passe jamais.
+
+## 🎬 Ce qu'il y a dedans
+
+Ouvre une vidéo comme d'hab sur youtube.com. Veski récupère les flux avec [yt-dlp](https://github.com/yt-dlp/yt-dlp), choisit la meilleure qualité que ton navigateur décode sans saccade, 4K comprise, et lance la lecture. Pendant ce temps, le lecteur de YouTube reste en pause juste en dessous, pub comprise. Comme rien n'est bloqué, YouTube a aucune raison de sortir son alerte anti-bloqueur.
+
+Le reste de la page bouge pas : commentaires, recommandations, playlist. Un clic sur un horodatage dans les commentaires fait sauter la vidéo au bon moment, le bouton suivant passe à la vidéo d'après, et à la fin Veski enchaîne comme YouTube quand t'as la lecture auto ou une playlist.
+
+| Touche             | Ce que ça fait                    |
+| ------------------ | --------------------------------- |
+| `k` ou `Espace`    | Lecture ou pause                  |
+| `j` / `l`          | Reculer ou avancer de 10 secondes |
+| `←` / `→`          | Reculer ou avancer de 5 secondes  |
+| `m`                | Couper ou remettre le son         |
+| `c`                | Activer ou couper les sous-titres |
+| `f` ou double-clic | Plein écran                       |
+| `t`                | Mode cinéma de YouTube            |
+
+## ⚙️ Qualité, vitesse et sous-titres
+
+La roue crantée ouvre les réglages, comme sur YouTube. Dans Qualité, chaque définition affiche aussi son codec (AV1, VP9 ou H.264), et tu peux en changer en pleine lecture sans que la vidéo reparte du début. Auto reprend la meilleure.
+
+<div align="center">
+<img src="docs/quality.png" width="600" alt="Le menu Qualité ouvert, de 2160p60 à 144p, chacune avec son codec AV1, et Auto coché en bas" />
+</div>
+
+Pour les sous-titres, t'as les vrais sous-titres de la vidéo, ceux générés automatiquement dans sa langue d'origine, et une traduction automatique en français quand y'en a pas déjà. Veski retient ta langue, donc la prochaine vidéo qui l'a s'ouvre direct avec.
+
+> [!TIP]
+> Le volume et la langue des sous-titres sont gardés d'une vidéo à l'autre, pas besoin de les remettre à chaque fois.
+
+## 🔴 Les lives
+
+Sur un live, Veski lit le flux en direct de YouTube, et la qualité s'adapte toute seule à ta connexion. La barre de progression laisse sa place à un petit badge « En direct ».
+
+## 📥 Installation
+
+Pas encore de version toute prête à télécharger, Veski s'installe depuis les sources. Il te faut Linux avec systemd, Node 26, pnpm, et yt-dlp avec deno (yt-dlp en a besoin pour les signatures de YouTube). Sur Arch ou CachyOS : `sudo pacman -S yt-dlp deno`.
+
+1. Dans le dossier du projet, lance `pnpm install`, puis `pnpm build`.
+2. Lance `pnpm service:install` : le serveur démarre tout de suite et se relancera tout seul à chaque ouverture de session.
+3. Ouvre `chrome://extensions`, active le mode développeur, clique sur « Charger l'extension non empaquetée » et choisis le dossier `dist/chrome-mv3`. Ouvre une vidéo YouTube, c'est prêt.
+
+> [!NOTE]
+> Le serveur écoute seulement sur ta machine (`127.0.0.1:47811`). S'il est éteint, Veski s'efface et YouTube reprend la main, avec ses pubs.
+
+## 🔄 Les mises à jour
+
+Pas de mise à jour automatique. Après un changement dans le code, relance `pnpm build`, puis clique sur la flèche de rechargement de Veski dans `chrome://extensions` : le numéro de version change, comme ça tu sais que c'est pris.
+
+Le plus important, c'est yt-dlp : YouTube change souvent ses protections, et un yt-dlp pas à jour est la première cause de panne. Garde-le à jour avec le reste de ton système.
+
+## 🔒 Et tes données ?
+
+Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, exactement comme le site le ferait, et les vidéos passent par le serveur local avant d'arriver dans le lecteur. Rien n'est écrit sur ton disque : les infos des vidéos restent en mémoire et partent quand le serveur s'arrête.
+
+L'extension garde juste ton volume et ta langue de sous-titres, dans le stockage local de Chrome.
+
+## 🤔 Si ça coince
+
+<details>
+<summary><b>Le lecteur normal de YouTube revient, avec les pubs</b></summary>
+<br />
+Veski a pas réussi à lire la vidéo et a rendu la main à YouTube. La raison est écrite dans la console de la page (F12), sur une ligne qui commence par « veski handed the video back to YouTube ». Le plus souvent, le serveur est éteint (<code>systemctl --user status veski</code>) ou yt-dlp est trop vieux. Les vidéos privées ou avec une limite d'âge passent pas non plus, yt-dlp y a pas accès sans compte.
+</details>
+
+<details>
+<summary><b>« Sign in to confirm you’re not a bot » dans les logs du serveur</b></summary>
+<br />
+YouTube a repéré trop de requêtes depuis ton adresse et demande une connexion. Ça se débloque en général tout seul après un moment. Tu peux lire les logs avec <code>journalctl --user -u veski -f</code>.
+</details>
+
+<details>
+<summary><b>Pas de bouton sous-titres</b></summary>
+<br />
+La vidéo a aucun sous-titre, même automatique. Le bouton apparaît seulement quand y'a au moins une piste.
+</details>
+
+---
+
+<details>
+<summary>🛠️ <b>Pour bidouiller le code</b></summary>
+
+<br />
+
+Extension MV3 avec WXT 0.21 et TypeScript 7, serveur en Node sans dépendance. Node 26+ et pnpm 12+.
+
+### Prérequis
+
+- yt-dlp, et deno pour qu'il résolve les signatures de YouTube
+- Chromium pour Playwright, si tu veux lancer le test de bout en bout : `pnpm exec playwright install chromium`
+
+### Commandes
+
+```bash
+pnpm install
+pnpm server           # lance le serveur à la main, sans systemd
+pnpm build            # construit l'extension dans dist/chrome-mv3
+pnpm test             # tests unitaires (Vitest)
+pnpm typecheck
+pnpm lint
+pnpm check:youtube    # build puis vrai test sur youtube.com dans Chromium, serveur lancé requis
+```
+
+L'icône vient de `assets/icon.svg`. Pour la régénérer : `rsvg-convert -w 128 -h 128 assets/icon.svg -o public/icon/128.png`, pareil pour 16, 32, 48 et 96.
+
+| Dossier              | Rôle                                                                |
+| -------------------- | ------------------------------------------------------------------- |
+| `server/`            | Le serveur local : appelle yt-dlp, sert les flux et les sous-titres |
+| `entrypoints/`       | Le script posé sur YouTube et la page du lecteur                    |
+| `entrypoints/player` | Le lecteur : contrôles, réglages, sous-titres                       |
+| `lib/`               | Le code partagé : messages, choix du flux, synchro image et son     |
+| `e2e/`               | Le test de bout en bout avec Playwright                             |
+| `scripts/`           | L'installation du service systemd                                   |
+
+</details>
+
+## 📄 Licence
+
+Projet perso, pas de licence pour l'instant.

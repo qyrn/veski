@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, mkdir, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -10,10 +10,9 @@ const PRIVATE_DIRECTORY_MODE = 0o700;
 const jarDirectory = join(process.env.XDG_RUNTIME_DIR ?? join(homedir(), ".cache"), "veski");
 const jarPath = join(jarDirectory, "cookies.txt");
 
-export interface CookieRun {
-  arguments: string[];
-  finish(): Promise<void>;
-}
+let browserReads: Promise<unknown> = Promise.resolve();
+
+type CookieCommand<Result> = (cookieArguments: string[]) => Promise<Result>;
 
 async function jarIsFresh(): Promise<boolean> {
   try {
@@ -24,18 +23,56 @@ async function jarIsFresh(): Promise<boolean> {
   }
 }
 
-export async function prepareCookieRun(): Promise<CookieRun> {
-  await mkdir(jarDirectory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
-  if (!(await jarIsFresh())) {
-    return {
-      arguments: ["--cookies-from-browser", COOKIE_SOURCE, "--cookies", jarPath],
-      finish: async () => undefined,
-    };
-  }
-  const runJarPath = join(jarDirectory, `run-${randomBytes(6).toString("hex")}.txt`);
+function runFilePath(): string {
+  return join(jarDirectory, `run-${randomBytes(6).toString("hex")}.txt`);
+}
+
+async function runWithSavedJar<Result>(command: CookieCommand<Result>): Promise<Result> {
+  const runJarPath = runFilePath();
   await copyFile(jarPath, runJarPath);
-  return {
-    arguments: ["--cookies", runJarPath],
-    finish: () => rm(runJarPath, { force: true }),
-  };
+  try {
+    return await command(["--cookies", runJarPath]);
+  } finally {
+    await rm(runJarPath, { force: true });
+  }
+}
+
+async function runWithBrowserCookies<Result>(command: CookieCommand<Result>): Promise<Result> {
+  const freshJarPath = runFilePath();
+  try {
+    const result = await command([
+      "--cookies-from-browser",
+      COOKIE_SOURCE,
+      "--cookies",
+      freshJarPath,
+    ]);
+    await rename(freshJarPath, jarPath);
+    return result;
+  } finally {
+    await rm(freshJarPath, { force: true });
+  }
+}
+
+function oneBrowserReadAtATime<Result>(task: () => Promise<Result>): Promise<Result> {
+  const queued = browserReads.then(task, task);
+  browserReads = queued.catch(() => undefined);
+  return queued;
+}
+
+export async function runWithChromeSession<Result>(
+  command: CookieCommand<Result>,
+  isRejectedSession: (error: unknown) => boolean,
+): Promise<Result> {
+  await mkdir(jarDirectory, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
+  if (await jarIsFresh()) {
+    try {
+      return await runWithSavedJar(command);
+    } catch (error) {
+      if (!isRejectedSession(error)) throw error;
+      await rm(jarPath, { force: true });
+    }
+  }
+  return oneBrowserReadAtATime(async () =>
+    (await jarIsFresh()) ? runWithSavedJar(command) : runWithBrowserCookies(command),
+  );
 }

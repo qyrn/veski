@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { prepareCookieRun } from "./cookie-jar.ts";
+import { runWithChromeSession } from "./cookie-jar.ts";
 
 const runFile = promisify(execFile);
 
@@ -17,13 +17,8 @@ function isBotCheck(error: unknown): boolean {
   return BOT_CHECK_PATTERN.test(`${error.message}\n${stderr}`);
 }
 
-async function dumpVideoJson(videoId: string, withCookies: boolean): Promise<unknown> {
-  const cookieRun = withCookies ? await prepareCookieRun() : null;
-  try {
-    return await runYtDlp(videoId, cookieRun?.arguments ?? []);
-  } finally {
-    await cookieRun?.finish();
-  }
+function dumpWithChromeSession(videoId: string): Promise<unknown> {
+  return runWithChromeSession((cookieArguments) => runYtDlp(videoId, cookieArguments), isBotCheck);
 }
 
 async function runYtDlp(videoId: string, cookieArguments: string[]): Promise<unknown> {
@@ -43,13 +38,13 @@ async function runYtDlp(videoId: string, cookieArguments: string[]): Promise<unk
 }
 
 export async function fetchVideoJson(videoId: string): Promise<unknown> {
-  if (Date.now() < cookiesNeededUntilMs) return dumpVideoJson(videoId, true);
+  if (Date.now() < cookiesNeededUntilMs) return dumpWithChromeSession(videoId);
   try {
-    return await dumpVideoJson(videoId, false);
+    return await runYtDlp(videoId, []);
   } catch (error) {
     if (!isBotCheck(error)) throw error;
     console.warn(`bot check on ${videoId}, retrying with the Chrome session`);
     cookiesNeededUntilMs = Date.now() + KEEP_USING_COOKIES_MS;
-    return dumpVideoJson(videoId, true);
+    return dumpWithChromeSession(videoId);
   }
 }

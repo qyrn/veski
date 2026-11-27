@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { isPrefetchPriority } from "../lib/prefetch-message.ts";
 import { SERVER_HOST, SERVER_PORT } from "../lib/server-address.ts";
 import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
 import { buildStreamCatalog } from "./catalog-builder.ts";
@@ -7,7 +8,7 @@ import { prefetchVideo } from "./prefetch-queue.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
 import { serveSubtitle } from "./subtitle-proxy.ts";
-import { resolveVideo } from "./youtube-resolver.ts";
+import { isResolvedOrPending, resolveVideo } from "./youtube-resolver.ts";
 
 const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
 const TOKEN_PATH_PATTERN = /^\/(stream|subtitle)\/([0-9a-f]{32})$/;
@@ -25,11 +26,13 @@ function isRequestFromExtension(request: IncomingMessage): boolean {
 
 function handlePrefetch(request: IncomingMessage, response: ServerResponse, url: URL): void {
   const videoId = url.searchParams.get("v") ?? "";
-  if (!isRequestFromExtension(request) || !isYoutubeVideoId(videoId)) {
+  const priority = url.searchParams.get("priority");
+  const valid = isYoutubeVideoId(videoId) && isPrefetchPriority(priority);
+  if (!isRequestFromExtension(request) || !valid) {
     response.writeHead(400).end();
     return;
   }
-  prefetchVideo(videoId);
+  prefetchVideo(videoId, priority);
   response.writeHead(202).end();
 }
 
@@ -52,7 +55,13 @@ async function handleResolve(
     return;
   }
   try {
-    sendJson(response, 200, buildStreamCatalog(videoId, await resolveVideo(videoId)));
+    const startedAt = Date.now();
+    const wasReady = isResolvedOrPending(videoId);
+    const info = await resolveVideo(videoId);
+    console.log(
+      `resolve ${videoId} ${wasReady ? "prefetched" : "cold"} ${Date.now() - startedAt}ms`,
+    );
+    sendJson(response, 200, buildStreamCatalog(videoId, info));
   } catch (error) {
     console.error(`resolve ${videoId} failed:`, error);
     sendJson(response, 502, { error: "resolution failed", kind: classifyResolveFailure(error) });

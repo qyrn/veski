@@ -196,6 +196,9 @@ function listenToPageMessages(): void {
         pendingSkip = { from: event.data.from, to: event.data.to };
         applyPendingSkip();
         return;
+      case "veski:sponsorblock-bar":
+        controls.setSponsorBlockSegments(event.data.segments);
+        return;
     }
   });
 }

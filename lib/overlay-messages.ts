@@ -1,4 +1,5 @@
 import { type FailureKind, isFailureKind } from "./playback-failure.ts";
+import { isSponsorBlockSegment, type SponsorBlockSegment } from "./sponsorblock-bar.ts";
 
 export const YOUTUBE_ORIGIN = "https://www.youtube.com";
 
@@ -29,7 +30,8 @@ export type PageToPlayerMessage =
   | { type: "veski:key"; key: ForwardedPlayerKey }
   | { type: "veski:seek"; seconds: number }
   | { type: "veski:resume"; seconds: number }
-  | { type: "veski:skip"; from: number; to: number };
+  | { type: "veski:skip"; from: number; to: number }
+  | { type: "veski:sponsorblock-bar"; segments: SponsorBlockSegment[] };
 
 export type PlayerToPageMessage =
   | { type: "veski:ended" }
@@ -64,6 +66,10 @@ export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessag
     const from = readField(data, "from");
     const to = readField(data, "to");
     return isPlaybackPosition(from) && isPlaybackPosition(to) && to > from;
+  }
+  if (type === "veski:sponsorblock-bar") {
+    const segments = readField(data, "segments");
+    return Array.isArray(segments) && segments.every(isSponsorBlockSegment);
   }
   return false;
 }

@@ -85,6 +85,37 @@ async function checkSponsorBlockSkip(page: Page): Promise<void> {
   );
 }
 
+async function checkSponsorBlockBar(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const previewBar = document.createElement("ul");
+    previewBar.id = "previewbar";
+    const segment = document.createElement("li");
+    segment.className = "previewbar";
+    Object.assign(segment.style, {
+      left: "20%",
+      right: "70%",
+      backgroundColor: "rgb(0, 212, 0)",
+      opacity: "0.7",
+    });
+    previewBar.append(segment);
+    document.querySelector("#movie_player")?.append(previewBar);
+  });
+  await waitUntil(
+    page,
+    async () => (await playerFrame(page).locator(".progress-sponsorblock-segment").count()) === 1,
+    "the SponsorBlock segment to show on Veski's bar",
+  );
+  const shown = await playerFrame(page).evaluate(() => {
+    const mark = document.querySelector<HTMLElement>(".progress-sponsorblock-segment");
+    return mark === null ? null : { left: mark.style.left, width: mark.style.width };
+  });
+  expectThat(
+    shown?.left === "20%" && shown.width.startsWith("10"),
+    `SponsorBlock's bar is copied on Veski's bar (${JSON.stringify(shown)})`,
+  );
+  await page.evaluate(() => document.getElementById("previewbar")?.remove());
+}
+
 async function checkFarSeek(page: Page): Promise<void> {
   await playerFrame(page).evaluate(() => {
     const bar = document.getElementById("progress");
@@ -248,6 +279,7 @@ try {
   expectHealthyPlayback(await waitForPlayback(page, BIG_BUCK_BUNNY), BIG_BUCK_BUNNY);
   await checkKeyboard(page);
   await checkSponsorBlockSkip(page);
+  await checkSponsorBlockBar(page);
   await checkQualityAndSpeed(page);
   await checkFarSeek(page);
   await checkTheaterMode(page);

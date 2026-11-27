@@ -5,6 +5,7 @@ import { isSettingsMenuOpen } from "./settings-menu.ts";
 
 export interface ControlBar {
   setSeekPreview: ProgressBar["setSeekPreview"];
+  setSponsorBlockSegments: ProgressBar["setSponsorBlockSegments"];
   togglePlayback(): void;
   toggleFullscreen(): void;
   flashBezel(): void;
@@ -162,5 +163,6 @@ export function mountControlBar(video: HTMLVideoElement, actions: ControlBarActi
     toggleFullscreen,
     flashBezel,
     setSeekPreview: progress.setSeekPreview,
+    setSponsorBlockSegments: progress.setSponsorBlockSegments,
   };
 }

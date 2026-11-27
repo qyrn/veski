@@ -1,11 +1,13 @@
 import { formatTime } from "../../lib/format-time.ts";
 import { chapterAt, storyboardFrameAt } from "../../lib/seek-preview.ts";
+import type { SponsorBlockSegment } from "../../lib/sponsorblock-bar.ts";
 import type { Chapter, Storyboard } from "../../lib/stream-catalog.ts";
 import { requireElement } from "./dom.ts";
 
 export interface ProgressBar {
   refresh(): void;
   setSeekPreview(chapters: readonly Chapter[], storyboard: Storyboard | null): void;
+  setSponsorBlockSegments(segments: readonly SponsorBlockSegment[]): void;
 }
 
 function playableDuration(video: HTMLVideoElement): number {
@@ -37,6 +39,7 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
   const chapterLabel = requireElement("progress-chapter", HTMLElement);
   const timeLabel = requireElement("progress-time", HTMLElement);
   const chapterGaps = requireElement("progress-chapters", HTMLElement);
+  const sponsorBlockLayer = requireElement("progress-sponsorblock", HTMLElement);
   let chapters: readonly Chapter[] = [];
   let storyboard: Storyboard | null = null;
   let scrubFraction: number | null = null;
@@ -145,6 +148,19 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
       chapters = nextChapters;
       storyboard = nextStoryboard;
       drawChapterGaps();
+    },
+    setSponsorBlockSegments(segments) {
+      sponsorBlockLayer.replaceChildren(
+        ...segments.map((segment) => {
+          const mark = document.createElement("div");
+          mark.className = "progress-sponsorblock-segment";
+          mark.style.left = toPercent(segment.start);
+          mark.style.width = toPercent(segment.end - segment.start);
+          mark.style.backgroundColor = segment.color;
+          mark.style.opacity = String(segment.opacity);
+          return mark;
+        }),
+      );
     },
   };
 }

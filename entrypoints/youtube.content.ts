@@ -4,6 +4,7 @@ import {
   type PageToPlayerMessage,
 } from "../lib/overlay-messages.ts";
 import { pinFrameOver } from "../lib/overlay-placement.ts";
+import { startVideoPrefetcher } from "../lib/video-prefetcher.ts";
 import {
   findMoviePlayer,
   goToNextVideo,
@@ -149,5 +150,8 @@ export default defineContentScript({
     );
 
     document.addEventListener("yt-navigate-finish", syncOverlayWithUrl);
+    startVideoPrefetcher((message) => {
+      browser.runtime.sendMessage(message).catch(() => undefined);
+    });
   },
 });

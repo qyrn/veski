@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Veski</title>
+  <rect width="128" height="128" rx="28" fill="#15171d"/>
+  <path d="M22 38 L52 64 L22 90 Z" fill="none" stroke="#565d6d" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M58 30 Q58 24 63.5 27 L105 57 Q110 64 105 71 L63.5 101 Q58 104 58 98 Z" fill="#ffb020"/>
+</svg>

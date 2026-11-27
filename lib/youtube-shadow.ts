@@ -88,11 +88,15 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
     }
   };
 
-  const release = (resumePlayback: boolean): void => {
-    const player = environment.findPlayer();
+  const reset = (): void => {
     resumeChecked = false;
     qualityLowered = false;
     resumeCheckDeadline = null;
+  };
+
+  const release = (resumePlayback: boolean): void => {
+    const player = environment.findPlayer();
+    reset();
     if (player === null) return;
     restoreSound();
     player.setPlaybackQualityRange?.("auto", "auto");
@@ -102,10 +106,16 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
 
   return {
     handle(command) {
-      if (command.action === "shadow") {
-        shadow(command.time, command.paused, command.rate, command.followTime);
-      } else {
-        release(command.resumePlayback);
+      switch (command.action) {
+        case "shadow":
+          shadow(command.time, command.paused, command.rate, command.followTime);
+          return;
+        case "release":
+          release(command.resumePlayback);
+          return;
+        case "reset":
+          reset();
+          return;
       }
     },
     restoreSound,

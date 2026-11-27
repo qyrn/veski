@@ -21,10 +21,12 @@ import {
   toggleTheaterMode,
   waitForMoviePlayer,
 } from "../lib/youtube-page.ts";
+import { hideStallToastsWhileActive } from "../lib/youtube-stall-toast.ts";
 import { startSeconds, watchedVideoId } from "../lib/youtube-url.ts";
 
 interface ActiveOverlay {
   videoId: string;
+  playerStarted: boolean;
   frame: HTMLIFrameElement;
   mountAbort: AbortController;
 }
@@ -51,9 +53,13 @@ export default defineContentScript({
       activeOverlay?.frame.contentWindow?.postMessage(message, extensionOrigin);
     };
 
-    const removeOverlay = (resumeYoutube: boolean): void => {
+    const removeOverlay = (handOver: "release-paused" | "release-playing" | "next-video"): void => {
       if (activeOverlay !== null) {
-        sendBridgeCommand({ action: "release", resumePlayback: resumeYoutube });
+        sendBridgeCommand(
+          handOver === "next-video"
+            ? { action: "reset" }
+            : { action: "release", resumePlayback: handOver === "release-playing" },
+        );
       }
       activeOverlay?.mountAbort.abort();
       activeOverlay?.frame.remove();
@@ -67,6 +73,7 @@ export default defineContentScript({
       frameUrl.searchParams.set("t", String(startSeconds(new URL(location.href))));
       overlay.frame.src = frameUrl.href;
       pinFrameOver(overlay.frame, findMoviePlayer, overlay.mountAbort.signal);
+      hideStallToastsWhileActive(overlay.mountAbort.signal);
       document.body.append(overlay.frame);
       muteYoutubeMainVideo();
     };
@@ -74,12 +81,19 @@ export default defineContentScript({
     const syncOverlayWithUrl = (): void => {
       const videoId = watchedVideoId(new URL(location.href));
       if (videoId === activeOverlay?.videoId) return;
-      removeOverlay(false);
+      if (videoId === null) removeOverlay("release-paused");
+      else if (videoIdsLeftToYoutube.has(videoId)) removeOverlay("release-playing");
+      else removeOverlay("next-video");
       if (videoId === null || videoIdsLeftToYoutube.has(videoId)) return;
       const frame = document.createElement("iframe");
       frame.setAttribute("style", OVERLAY_STYLE);
       frame.allow = "autoplay; fullscreen; picture-in-picture";
-      const overlay: ActiveOverlay = { videoId, frame, mountAbort: new AbortController() };
+      const overlay: ActiveOverlay = {
+        videoId,
+        playerStarted: false,
+        frame,
+        mountAbort: new AbortController(),
+      };
       activeOverlay = overlay;
       mountOverlay(videoId, overlay).catch(() => undefined);
     };
@@ -87,7 +101,7 @@ export default defineContentScript({
     const leaveVideoToYoutube = (): void => {
       if (activeOverlay === null) return;
       videoIdsLeftToYoutube.add(activeOverlay.videoId);
-      removeOverlay(true);
+      removeOverlay("release-playing");
     };
 
     document.addEventListener(
@@ -108,6 +122,8 @@ export default defineContentScript({
           leaveVideoToYoutube();
           return;
         case "veski:state":
+          if (!event.data.paused) activeOverlay.playerStarted = true;
+          if (!activeOverlay.playerStarted) return;
           sendBridgeCommand({
             action: "shadow",
             time: event.data.time,

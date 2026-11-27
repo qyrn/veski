@@ -3,7 +3,8 @@ export const BRIDGE_REPORT_EVENT = "veski:bridge-report";
 
 export type BridgeCommand =
   | { action: "shadow"; time: number; paused: boolean; rate: number; followTime: boolean }
-  | { action: "release"; resumePlayback: boolean };
+  | { action: "release"; resumePlayback: boolean }
+  | { action: "reset" };
 
 export type BridgeReport = { type: "resume-point"; time: number };
 
@@ -40,6 +41,7 @@ export function readBridgeCommand(detail: unknown): BridgeCommand | null {
       followTime: data.followTime,
     };
   }
+  if (data.action === "reset") return { action: "reset" };
   if (data.action === "release" && typeof data.resumePlayback === "boolean") {
     return { action: "release", resumePlayback: data.resumePlayback };
   }

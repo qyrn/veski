@@ -1,3 +1,5 @@
+import { type FailureKind, isFailureKind } from "./playback-failure.ts";
+
 export const YOUTUBE_ORIGIN = "https://www.youtube.com";
 
 export const FORWARDED_PLAYER_KEYS = [
@@ -21,7 +23,7 @@ export type PlayerToPageMessage =
   | { type: "veski:ended" }
   | { type: "veski:next" }
   | { type: "veski:theater" }
-  | { type: "veski:failed"; reason: string };
+  | { type: "veski:failed"; kind: FailureKind; detail: string };
 
 export function isForwardedPlayerKey(key: string): key is ForwardedPlayerKey {
   return FORWARDED_PLAYER_KEYS.some((forwardedKey) => forwardedKey === key);
@@ -48,6 +50,8 @@ export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessag
 
 export function isPlayerToPageMessage(data: unknown): data is PlayerToPageMessage {
   const type = readField(data, "type");
-  if (type === "veski:failed") return typeof readField(data, "reason") === "string";
+  if (type === "veski:failed") {
+    return isFailureKind(readField(data, "kind")) && typeof readField(data, "detail") === "string";
+  }
   return type === "veski:ended" || type === "veski:next" || type === "veski:theater";
 }

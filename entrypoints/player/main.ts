@@ -5,6 +5,7 @@ import {
   type PlayerToPageMessage,
   YOUTUBE_ORIGIN,
 } from "../../lib/overlay-messages.ts";
+import { type FailureKind, isFailureKind } from "../../lib/playback-failure.ts";
 import { applyPlayerKey } from "../../lib/player-keys.ts";
 import { type QualityLevel, qualityLevels } from "../../lib/quality-levels.ts";
 import { SERVER_ORIGIN } from "../../lib/server-address.ts";
@@ -29,10 +30,26 @@ function notifyPage(message: PlayerToPageMessage): void {
   window.parent.postMessage(message, YOUTUBE_ORIGIN);
 }
 
+class PlaybackFailure extends Error {
+  readonly kind: FailureKind;
+
+  constructor(kind: FailureKind, message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
 async function fetchCatalog(videoId: string): Promise<StreamCatalog | LiveCatalog> {
-  const response = await fetch(`${SERVER_ORIGIN}/resolve?v=${videoId}`);
-  if (!response.ok) throw new Error(`resolve answered ${response.status}`);
-  return response.json();
+  const response = await fetch(`${SERVER_ORIGIN}/resolve?v=${videoId}`).catch(() => {
+    throw new PlaybackFailure("server-down", "local server unreachable");
+  });
+  if (response.ok) return response.json();
+  const body: unknown = await response.json().catch(() => null);
+  const kind = typeof body === "object" && body !== null && "kind" in body ? body.kind : null;
+  throw new PlaybackFailure(
+    isFailureKind(kind) ? kind : "extractor",
+    `resolve answered ${response.status}`,
+  );
 }
 
 function describeOption(option: VideoStreamOption): string {
@@ -44,7 +61,8 @@ const audio = requireElement("audio", HTMLAudioElement);
 let currentVideoOption: VideoStreamOption | null = null;
 const LIVE_STARTING_BANDWIDTH = 8_000_000;
 
-const reportFailure = (reason: string): void => notifyPage({ type: "veski:failed", reason });
+const reportFailure = (kind: FailureKind, detail: string): void =>
+  notifyPage({ type: "veski:failed", kind, detail });
 
 let subtitles: SubtitleControl | null = null;
 
@@ -97,7 +115,7 @@ async function playLiveStream(catalog: LiveCatalog): Promise<void> {
   rememberVolume(video);
   const hls = new Hls({ abrEwmaDefaultEstimate: LIVE_STARTING_BANDWIDTH });
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (data.fatal) reportFailure(`live ${data.type}: ${data.details}`);
+    if (data.fatal) reportFailure("playback", `live ${data.type}: ${data.details}`);
   });
   hls.loadSource(catalog.manifestUrl);
   hls.attachMedia(video);
@@ -169,7 +187,10 @@ function reportMediaFailure(event: Event): void {
   const videoDescription =
     currentVideoOption === null ? "live" : describeOption(currentVideoOption);
   const source = failedElement === video ? `video ${videoDescription}` : "audio";
-  reportFailure(`${source} error ${failedElement.error?.code}: ${failedElement.error?.message}`);
+  reportFailure(
+    "playback",
+    `${source} error ${failedElement.error?.code}: ${failedElement.error?.message}`,
+  );
 }
 
 video.addEventListener("error", reportMediaFailure);
@@ -178,5 +199,6 @@ video.addEventListener("ended", () => notifyPage({ type: "veski:ended" }));
 listenToPageMessages();
 listenToOwnKeys();
 startPlayback().catch((error: unknown) => {
-  reportFailure(error instanceof Error ? error.message : String(error));
+  const kind = error instanceof PlaybackFailure ? error.kind : "playback";
+  reportFailure(kind, error instanceof Error ? error.message : String(error));
 });

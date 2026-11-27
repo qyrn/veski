@@ -1,3 +1,4 @@
+import { showFallbackToast } from "../lib/fallback-toast.ts";
 import {
   isForwardedPlayerKey,
   isPlayerToPageMessage,
@@ -96,7 +97,8 @@ export default defineContentScript({
       if (event.origin !== extensionOrigin || !isPlayerToPageMessage(event.data)) return;
       switch (event.data.type) {
         case "veski:failed":
-          console.warn(`veski handed the video back to YouTube: ${event.data.reason}`);
+          console.warn(`veski handed the video back to YouTube: ${event.data.detail}`);
+          showFallbackToast(event.data.kind);
           leaveVideoToYoutube();
           return;
         case "veski:ended":

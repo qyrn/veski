@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { SERVER_HOST, SERVER_PORT } from "../lib/server-address.ts";
 import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
 import { buildStreamCatalog } from "./catalog-builder.ts";
+import { classifyResolveFailure } from "./failure-kind.ts";
 import { prefetchVideo } from "./prefetch-queue.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
@@ -54,7 +55,7 @@ async function handleResolve(
     sendJson(response, 200, buildStreamCatalog(videoId, await resolveVideo(videoId)));
   } catch (error) {
     console.error(`resolve ${videoId} failed:`, error);
-    sendJson(response, 502, { error: "resolution failed" });
+    sendJson(response, 502, { error: "resolution failed", kind: classifyResolveFailure(error) });
   }
 }
 

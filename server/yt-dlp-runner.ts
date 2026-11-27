@@ -1,21 +1,15 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { runWithChromeSession } from "./cookie-jar.ts";
+import { isBotCheck } from "./failure-kind.ts";
 
 const runFile = promisify(execFile);
 
 const YT_DLP_TIMEOUT_MS = 45_000;
 const YT_DLP_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 const KEEP_USING_COOKIES_MS = 30 * 60 * 1000;
-const BOT_CHECK_PATTERN = /confirm you.re not a bot/i;
 
 let cookiesNeededUntilMs = 0;
-
-function isBotCheck(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  const stderr = "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
-  return BOT_CHECK_PATTERN.test(`${error.message}\n${stderr}`);
-}
 
 function dumpWithChromeSession(videoId: string): Promise<unknown> {
   return runWithChromeSession((cookieArguments) => runYtDlp(videoId, cookieArguments), isBotCheck);

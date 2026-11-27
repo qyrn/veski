@@ -64,6 +64,7 @@ export async function fetchBackupStream(
     player: "twitchweb",
     supported_codecs: "h264",
     playlist_include_framerate: "true",
+    fast_bread: "true",
     p: String(Math.floor(Math.random() * 9_000_000) + 1_000_000),
     sig: token.signature,
     token: token.value,

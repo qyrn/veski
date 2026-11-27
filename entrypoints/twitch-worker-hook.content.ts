@@ -13,14 +13,14 @@ function readBlobSource(blobUrl: string): string | null {
   }
 }
 
-function patchedWorkerUrl(scriptUrl: string | URL): string | URL {
+function patchedWorkerUrl(scriptUrl: string | URL, options?: WorkerOptions): string | URL {
   const patchUrl = document.documentElement.dataset[WORKER_PATCH_URL_KEY];
   const scriptHref = String(scriptUrl);
   if (patchUrl === undefined || !patchUrl.startsWith("chrome-extension://")) return scriptUrl;
-  if (!scriptHref.startsWith("blob:")) return scriptUrl;
+  if (!scriptHref.startsWith("blob:") || options?.type === "module") return scriptUrl;
   const source = readBlobSource(scriptHref);
   if (source === null || !source.includes(TWITCH_PLAYER_WORKER_MARKER)) return scriptUrl;
-  const patchedSource = `importScripts(${JSON.stringify(patchUrl)});\n${source}`;
+  const patchedSource = `try { importScripts(${JSON.stringify(patchUrl)}); } catch (error) { console.warn("[veski] patch not loaded", error); }\n${source}`;
   return URL.createObjectURL(new Blob([patchedSource], { type: "text/javascript" }));
 }
 
@@ -32,7 +32,7 @@ export default defineContentScript({
     const TwitchWorker = window.Worker;
     window.Worker = class extends TwitchWorker {
       constructor(scriptUrl: string | URL, options?: WorkerOptions) {
-        super(patchedWorkerUrl(scriptUrl), options);
+        super(patchedWorkerUrl(scriptUrl, options), options);
       }
     };
   },

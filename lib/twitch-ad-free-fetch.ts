@@ -19,12 +19,14 @@ export type PlaylistOutcome = "twitch" | BackupPlayerType | "ad-cut" | "frozen" 
 
 interface WatchedVariant {
   login: string;
+  supportedCodecs: string;
   variant: TwitchVariant;
 }
 
 const USHER_MASTER_PATTERN =
   /^https:\/\/usher\.ttvnw\.net\/api\/(?:v2\/)?channel\/hls\/([A-Za-z0-9_]+)\.m3u8/;
 const MAX_WATCHED_VARIANTS = 100;
+const DEFAULT_SUPPORTED_CODECS = "h264";
 
 function requestUrl(input: RequestInfo | URL): string {
   return input instanceof Request ? input.url : String(input);
@@ -55,14 +57,22 @@ export function createAdFreeFetch(
     report(`${watched.login} ${watched.variant.name ?? watched.variant.resolution} ${outcome}`);
   };
 
+  const backupKey = (watched: WatchedVariant, playerType: BackupPlayerType): string =>
+    `${watched.login}/${playerType}/${watched.supportedCodecs}`;
+
   const backupStream = async (
-    login: string,
+    watched: WatchedVariant,
     playerType: BackupPlayerType,
   ): Promise<BackupStream> => {
-    const key = `${login}/${playerType}`;
+    const key = backupKey(watched, playerType);
     const cached = await backupStreams.get(key)?.catch(() => null);
     if (cached !== undefined && cached !== null && cached.expiresAtMs > Date.now()) return cached;
-    const loading = fetchBackupStream(baseFetch, login, playerType);
+    const loading = fetchBackupStream(
+      baseFetch,
+      watched.login,
+      playerType,
+      watched.supportedCodecs,
+    );
     backupStreams.set(key, loading);
     return loading;
   };
@@ -72,13 +82,13 @@ export function createAdFreeFetch(
     playerType: BackupPlayerType,
   ): Promise<string | null> => {
     try {
-      const stream = await backupStream(watched.login, playerType);
+      const stream = await backupStream(watched, playerType);
       const variant = findMatchingVariant(watched.variant, stream.variants);
       if (variant === null) return null;
       const response = await baseFetch(variant.mediaUrl);
       if (response.ok) return await response.text();
     } catch {}
-    backupStreams.delete(`${watched.login}/${playerType}`);
+    backupStreams.delete(backupKey(watched, playerType));
     return null;
   };
 
@@ -110,15 +120,38 @@ export function createAdFreeFetch(
     return frozen ?? original;
   };
 
-  const watchMaster = async (login: string, response: Response): Promise<void> => {
+  const watchMaster = async (
+    login: string,
+    supportedCodecs: string,
+    response: Response,
+  ): Promise<void> => {
     if (watchedVariants.size > MAX_WATCHED_VARIANTS) {
       watchedVariants.clear();
       lastPlayable.clear();
       lastOutcome.clear();
     }
     for (const variant of parseTwitchMaster(await response.text())) {
-      watchedVariants.set(variant.mediaUrl, { login, variant });
+      watchedVariants.set(variant.mediaUrl, { login, supportedCodecs, variant });
     }
+  };
+
+  const watchedResponse = async (
+    url: string,
+    masterLogin: string | undefined,
+    watched: WatchedVariant | undefined,
+    response: Response,
+  ): Promise<Response> => {
+    if (watched !== undefined) {
+      const original = await response.clone().text();
+      const served = await adFreePlaylist(url, watched, original);
+      return served === original ? response : playlistResponse(served, response);
+    }
+    const login = twitchChannelName(masterLogin ?? "");
+    const supportedCodecs = new URL(url).searchParams.get("supported_codecs");
+    if (login !== null) {
+      await watchMaster(login, supportedCodecs ?? DEFAULT_SUPPORTED_CODECS, response.clone());
+    }
+    return response;
   };
 
   return async (input, init) => {
@@ -128,11 +161,11 @@ export function createAdFreeFetch(
     if (masterLogin === undefined && watched === undefined) return baseFetch(input, init);
     const response = await baseFetch(input, init);
     if (!response.ok) return response;
-    if (watched !== undefined) {
-      return playlistResponse(await adFreePlaylist(url, watched, await response.text()), response);
+    try {
+      return await watchedResponse(url, masterLogin, watched, response);
+    } catch (error) {
+      report(`left the playlist untouched after an error: ${String(error)}`);
+      return response;
     }
-    const login = twitchChannelName(masterLogin ?? "");
-    if (login !== null) await watchMaster(login, response.clone());
-    return response;
   };
 }

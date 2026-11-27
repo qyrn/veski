@@ -68,11 +68,13 @@ describe("parseTwitchMaster", () => {
       {
         name: "1080p60",
         resolution: "1920x1080",
+        videoCodec: "avc1",
         mediaUrl: "https://euc11.playlist.ttvnw.net/v1/playlist/high.m3u8",
       },
       {
         name: "720p60",
         resolution: "1280x720",
+        videoCodec: "avc1",
         mediaUrl: "https://euc11.playlist.ttvnw.net/v1/playlist/mid.m3u8",
       },
     ]);
@@ -96,6 +98,14 @@ describe("findMatchingVariant", () => {
     expect(findMatchingVariant({ ...siteHigh, name: "chunked" }, backups)?.mediaUrl).toContain(
       "high.m3u8",
     );
+  });
+
+  it("never hands over another codec, the player would refuse it", () => {
+    const [siteHigh] = parseTwitchMaster(SITE_MASTER);
+    if (siteHigh === undefined) throw new Error("fixture broken");
+    const hevcBackups = backups.map((variant) => ({ ...variant, videoCodec: "hev1" }));
+    expect(findMatchingVariant(siteHigh, hevcBackups)).toBeNull();
+    expect(findMatchingVariant(siteHigh, [...hevcBackups, ...backups])?.videoCodec).toBe("avc1");
   });
 
   it("falls back to the closest height when the backup lacks the quality", () => {

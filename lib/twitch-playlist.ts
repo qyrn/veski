@@ -1,6 +1,7 @@
 export interface TwitchVariant {
   name: string | null;
   resolution: string | null;
+  videoCodec: string | null;
   mediaUrl: string;
 }
 
@@ -21,6 +22,7 @@ const VARIANT_NAME_PATTERNS = [
   /VIDEO="([^"]+)"/,
 ];
 const RESOLUTION_PATTERN = /RESOLUTION=(\d+x\d+)/;
+const VIDEO_CODEC_PATTERN = /CODECS="(avc1|hev1|hvc1|av01)/;
 const MEDIA_SEQUENCE_TAG = "#EXT-X-MEDIA-SEQUENCE:";
 const MAP_TAG = "#EXT-X-MAP:";
 const SEGMENT_START_TAGS = ["#EXT-X-PROGRAM-DATE-TIME", "#EXTINF", "#EXT-X-DISCONTINUITY"];
@@ -56,6 +58,7 @@ export function parseTwitchMaster(text: string): TwitchVariant[] {
     variants.push({
       name: variantName(line),
       resolution: RESOLUTION_PATTERN.exec(line)?.[1] ?? null,
+      videoCodec: VIDEO_CODEC_PATTERN.exec(line)?.[1] ?? null,
       mediaUrl,
     });
   });
@@ -68,8 +71,11 @@ function heightOf(variant: TwitchVariant): number {
 
 export function findMatchingVariant(
   wanted: TwitchVariant,
-  candidates: readonly TwitchVariant[],
+  allCandidates: readonly TwitchVariant[],
 ): TwitchVariant | null {
+  const candidates = allCandidates.filter(
+    (candidate) => wanted.videoCodec === null || candidate.videoCodec === wanted.videoCodec,
+  );
   const sameName = candidates.find(
     (candidate) => wanted.name !== null && candidate.name === wanted.name,
   );

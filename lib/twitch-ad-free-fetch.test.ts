@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdFreeFetch } from "./twitch-ad-free-fetch.ts";
 
-const SITE_MASTER_URL = "https://usher.ttvnw.net/api/v2/channel/hls/nix.m3u8?token=site";
+const SITE_MASTER_URL =
+  "https://usher.ttvnw.net/api/v2/channel/hls/nix.m3u8?token=site&supported_codecs=h264,av1";
 const SITE_MEDIA_URL = "https://euc12.playlist.ttvnw.net/v1/playlist/site-1080.m3u8";
 
 const routes = new Map<string, string>();
 const gqlCalls: string[] = [];
+const backupCodecs: string[] = [];
 const reports: string[] = [];
 
 function master(mediaUrl: string, nameAttribute: string): string {
@@ -44,6 +46,7 @@ async function fakeTwitch(input: RequestInfo | URL, init?: RequestInit): Promise
   }
   if (url.startsWith("https://usher.ttvnw.net/api/channel/hls/nix.m3u8")) {
     const playerType = new URL(url).searchParams.get("sig") ?? "";
+    backupCodecs.push(new URL(url).searchParams.get("supported_codecs") ?? "");
     return new Response(master(backupMediaUrl(playerType), "VIDEO"));
   }
   const body =
@@ -61,6 +64,7 @@ describe("createAdFreeFetch", () => {
   beforeEach(() => {
     routes.clear();
     gqlCalls.length = 0;
+    backupCodecs.length = 0;
     reports.length = 0;
     vi.restoreAllMocks();
   });
@@ -79,6 +83,7 @@ describe("createAdFreeFetch", () => {
     const nextPlaylist = await openLive();
     expect(await nextPlaylist()).toBe(playlist("live", "live"));
     expect(gqlCalls).toEqual(["embed"]);
+    expect(backupCodecs).toEqual(["h264,av1"]);
     expect(reports).toEqual(["nix 1080p60 embed"]);
   });
 
@@ -120,6 +125,19 @@ describe("createAdFreeFetch", () => {
     }
     expect(await nextPlaylist()).toBe(clean);
     expect(reports).toEqual(["nix 1080p60 twitch", "nix 1080p60 frozen"]);
+  });
+
+  it("still cuts the ad when the backup request breaks", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    const failingTwitch: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === "https://gql.twitch.tv/gql") return new Response("{", { status: 200 });
+      return fakeTwitch(input, init);
+    };
+    const adFreeFetch = createAdFreeFetch(failingTwitch, (message) => reports.push(message));
+    await adFreeFetch(SITE_MASTER_URL);
+    const served = await (await adFreeFetch(SITE_MEDIA_URL)).text();
+    expect(served).not.toContain("Amazon");
   });
 
   it("lets every other request through untouched", async () => {

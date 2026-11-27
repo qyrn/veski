@@ -14,11 +14,28 @@ export interface AudioStreamOption {
   codec: string;
 }
 
+export type SubtitleKind = "manual" | "auto" | "translated";
+
+export interface SubtitleOption {
+  subtitlePath: string;
+  languageCode: string;
+  kind: SubtitleKind;
+}
+
+export interface LiveCatalog {
+  kind: "live";
+  title: string;
+  thumbnailUrl: string | null;
+  manifestUrl: string;
+}
+
 export interface StreamCatalog {
+  kind: "video";
   title: string;
   thumbnailUrl: string | null;
   videoOptions: VideoStreamOption[];
   audio: AudioStreamOption;
+  subtitles: SubtitleOption[];
 }
 
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;

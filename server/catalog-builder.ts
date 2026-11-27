@@ -1,13 +1,25 @@
-import type { StreamCatalog } from "../lib/stream-catalog.ts";
+import type { LiveCatalog, StreamCatalog } from "../lib/stream-catalog.ts";
 import { registerStream } from "./stream-registry.ts";
-import type { ParsedVideoInfo, UpstreamFormat } from "./youtube-formats.ts";
+import type { ParsedLiveInfo, ParsedVideoInfo, UpstreamFormat } from "./youtube-formats.ts";
 
 function streamPathFor(videoId: string, format: UpstreamFormat): string {
   return `/stream/${registerStream({ videoId, formatId: format.formatId })}`;
 }
 
-export function buildStreamCatalog(videoId: string, info: ParsedVideoInfo): StreamCatalog {
+export function buildStreamCatalog(
+  videoId: string,
+  info: ParsedVideoInfo | ParsedLiveInfo,
+): StreamCatalog | LiveCatalog {
+  if (info.kind === "live") {
+    return {
+      kind: "live",
+      title: info.title,
+      thumbnailUrl: info.thumbnailUrl,
+      manifestUrl: info.manifestUrl,
+    };
+  }
   return {
+    kind: "video",
     title: info.title,
     thumbnailUrl: info.thumbnailUrl,
     videoOptions: info.videoFormats.map((format) => ({
@@ -24,5 +36,10 @@ export function buildStreamCatalog(videoId: string, info: ParsedVideoInfo): Stre
       mimeType: info.audioFormat.mimeType,
       codec: info.audioFormat.codec,
     },
+    subtitles: info.subtitles.map((subtitle) => ({
+      subtitlePath: `/subtitle/${registerStream({ videoId, formatId: subtitle.trackId })}`,
+      languageCode: subtitle.languageCode,
+      kind: subtitle.kind,
+    })),
   };
 }

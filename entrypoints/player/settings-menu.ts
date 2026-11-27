@@ -1,5 +1,7 @@
 import type { QualityLevel } from "../../lib/quality-levels.ts";
+import { subtitleLabel } from "../../lib/subtitle-labels.ts";
 import { requireElement } from "./dom.ts";
+import type { SubtitleControl } from "./subtitles.ts";
 
 export interface QualityControl {
   levels: readonly QualityLevel[];
@@ -51,7 +53,11 @@ function choiceRow(label: string, detail: string | null, checked: boolean, onPic
   return row;
 }
 
-export function mountSettingsMenu(video: HTMLVideoElement, quality: QualityControl): void {
+export function mountSettingsMenu(
+  video: HTMLVideoElement,
+  quality: QualityControl,
+  subtitles: SubtitleControl,
+): void {
   const menu = requireElement("settings-menu", HTMLElement);
   const button = requireElement("settings-button", HTMLButtonElement);
 
@@ -105,8 +111,42 @@ export function mountSettingsMenu(video: HTMLVideoElement, quality: QualityContr
     ]);
   };
 
-  function showMainView(): void {
+  const subtitleSummary = (): string => {
+    const selected = subtitles.selected();
+    return selected === null ? "Désactivés" : subtitleLabel(selected);
+  };
+
+  const showSubtitleView = (): void => {
+    const selected = subtitles.selected();
     showView([
+      header("Sous-titres"),
+      choiceRow("Désactivés", null, selected === null, () => {
+        subtitles.select(null);
+        closeMenu();
+      }),
+      ...subtitles.tracks.map((track) =>
+        choiceRow(subtitleLabel(track), null, selected === track, () => {
+          subtitles.select(track);
+          closeMenu();
+        }),
+      ),
+    ]);
+  };
+
+  function showMainView(): void {
+    const subtitleRow =
+      subtitles.tracks.length === 0
+        ? []
+        : [
+            menuRow(
+              showSubtitleView,
+              span("menu-row-label", "Sous-titres"),
+              span("menu-row-value", subtitleSummary()),
+              icon("icon-chevron"),
+            ),
+          ];
+    showView([
+      ...subtitleRow,
       menuRow(
         showSpeedView,
         span("menu-row-label", "Vitesse de lecture"),

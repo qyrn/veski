@@ -92,6 +92,31 @@ video {
   fill: currentColor;
 }
 
+.control[hidden] {
+  display: none;
+}
+
+.control-toggle {
+  position: relative;
+}
+
+.control-toggle[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--veski-amber);
+}
+
+video::cue {
+  background: rgba(8, 8, 8, 0.75);
+  color: var(--veski-text);
+  font-family: "Roboto", "Noto Sans", system-ui, sans-serif;
+}
+
 .volume {
   display: flex;
   align-items: center;
@@ -125,6 +150,27 @@ video {
 
 .time-separator {
   color: var(--veski-text-muted);
+}
+
+.live-badge {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding-left: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.live-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--veski-amber);
+}
+
+.player.is-live .live-badge {
+  display: flex;
 }
 
 .progress {
@@ -374,5 +420,11 @@ video {
 }
 
 :fullscreen #theater-button {
+  display: none;
+}
+
+.player.is-live .time,
+.player.is-live .progress,
+.player.is-live .control-settings {
   display: none;
 }

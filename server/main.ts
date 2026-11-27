@@ -4,10 +4,11 @@ import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
 import { buildStreamCatalog } from "./catalog-builder.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
+import { serveSubtitle } from "./subtitle-proxy.ts";
 import { resolveVideo } from "./youtube-resolver.ts";
 
 const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
-const STREAM_PATH_PATTERN = /^\/stream\/([0-9a-f]{32})$/;
+const TOKEN_PATH_PATTERN = /^\/(stream|subtitle)\/([0-9a-f]{32})$/;
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -56,13 +57,14 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
     await handleResolve(request, response, url);
     return;
   }
-  const streamToken = STREAM_PATH_PATTERN.exec(url.pathname)?.[1];
-  const target = streamToken === undefined ? undefined : findStream(streamToken);
+  const [, route, token] = TOKEN_PATH_PATTERN.exec(url.pathname) ?? [];
+  const target = token === undefined ? undefined : findStream(token);
   if (target === undefined) {
     response.writeHead(404).end();
     return;
   }
-  await serveStream(target, request, response);
+  if (route === "subtitle") await serveSubtitle(target, response);
+  else await serveStream(target, request, response);
 }
 
 createServer((request, response) => {

@@ -1,3 +1,6 @@
+import { isJsonObject, type JsonObject, readNumber, readString } from "./json-reading.ts";
+import { parseSubtitleTracks, type UpstreamSubtitle } from "./youtube-subtitles.ts";
+
 export interface UpstreamFormat {
   formatId: string;
   url: string;
@@ -17,29 +20,23 @@ export interface UpstreamVideoFormat extends UpstreamFormat {
 }
 
 export interface ParsedVideoInfo {
+  kind: "video";
   title: string;
   thumbnailUrl: string | null;
   videoFormats: UpstreamVideoFormat[];
   audioFormat: UpstreamFormat;
+  subtitles: UpstreamSubtitle[];
 }
 
-type JsonObject = Record<string, unknown>;
+export interface ParsedLiveInfo {
+  kind: "live";
+  title: string;
+  thumbnailUrl: string | null;
+  manifestUrl: string;
+  expiresAtMs: number;
+}
 
 const DEFAULT_URL_LIFETIME_MS = 60 * 60 * 1000;
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readString(source: JsonObject, key: string): string | null {
-  const value = source[key];
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function readNumber(source: JsonObject, key: string): number | null {
-  const value = source[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
 
 function readHeaders(source: JsonObject): Record<string, string> {
   const rawHeaders = source.http_headers;
@@ -134,9 +131,28 @@ function pickBestAudio(candidates: RankedAudioFormat[]): UpstreamFormat | null {
   return ranked[0]?.format ?? null;
 }
 
-export function parseVideoInfo(rawInfo: unknown): ParsedVideoInfo {
+function parseLiveInfo(rawInfo: JsonObject, rawFormats: unknown[]): ParsedLiveInfo {
+  for (const rawFormat of rawFormats) {
+    if (!isJsonObject(rawFormat) || readString(rawFormat, "protocol") !== "m3u8_native") continue;
+    const manifestUrl = readString(rawFormat, "manifest_url");
+    if (manifestUrl === null) continue;
+    return {
+      kind: "live",
+      title: readString(rawInfo, "title") ?? "",
+      thumbnailUrl: readString(rawInfo, "thumbnail"),
+      manifestUrl,
+      expiresAtMs: Date.now() + DEFAULT_URL_LIFETIME_MS,
+    };
+  }
+  throw new Error("live stream has no HLS manifest");
+}
+
+export function parseVideoInfo(rawInfo: unknown): ParsedVideoInfo | ParsedLiveInfo {
   if (!isJsonObject(rawInfo) || !Array.isArray(rawInfo.formats)) {
     throw new Error("yt-dlp returned no format list");
+  }
+  if (readString(rawInfo, "live_status") === "is_live") {
+    return parseLiveInfo(rawInfo, rawInfo.formats);
   }
   const videoFormats: UpstreamVideoFormat[] = [];
   const audioCandidates: RankedAudioFormat[] = [];
@@ -152,9 +168,11 @@ export function parseVideoInfo(rawInfo: unknown): ParsedVideoInfo {
     throw new Error("no separate audio and video streams available");
   }
   return {
+    kind: "video",
     title: readString(rawInfo, "title") ?? "",
     thumbnailUrl: readString(rawInfo, "thumbnail"),
     videoFormats,
     audioFormat,
+    subtitles: parseSubtitleTracks(rawInfo),
   };
 }

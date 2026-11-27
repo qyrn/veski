@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVideoInfo } from "./youtube-formats.ts";
+import { type ParsedVideoInfo, parseVideoInfo } from "./youtube-formats.ts";
 
 const EXPIRE_SECONDS = 1_900_000_000;
 
@@ -29,9 +29,15 @@ const videoFormat = (fields: Record<string, unknown>) =>
 const audioFormat = (fields: Record<string, unknown>) =>
   rawFormat({ vcodec: "none", container: "webm_dash", acodec: "opus", abr: 128, ...fields });
 
+function parseRecorded(rawInfo: unknown): ParsedVideoInfo {
+  const info = parseVideoInfo(rawInfo);
+  if (info.kind !== "video") throw new Error("expected a recorded video");
+  return info;
+}
+
 describe("parseVideoInfo", () => {
   it("keeps SDR video-only streams and skips muxed, HDR and DRM ones", () => {
-    const info = parseVideoInfo({
+    const info = parseRecorded({
       title: "Clip",
       formats: [
         videoFormat({ format_id: "303" }),
@@ -51,7 +57,7 @@ describe("parseVideoInfo", () => {
   });
 
   it("prefers the original language, then Opus, then bitrate, and skips DRC audio", () => {
-    const info = parseVideoInfo({
+    const info = parseRecorded({
       formats: [
         videoFormat({ format_id: "303" }),
         audioFormat({ format_id: "251-drc", abr: 300 }),
@@ -65,5 +71,23 @@ describe("parseVideoInfo", () => {
 
   it("fails when no separate audio stream exists", () => {
     expect(() => parseVideoInfo({ formats: [videoFormat({ format_id: "303" })] })).toThrow();
+  });
+
+  it("hands live streams over as their HLS manifest", () => {
+    const info = parseVideoInfo({
+      title: "Live",
+      live_status: "is_live",
+      formats: [
+        {
+          format_id: "91",
+          protocol: "m3u8_native",
+          manifest_url: "https://manifest.googlevideo.com/live.m3u8",
+        },
+      ],
+    });
+    expect(info).toMatchObject({
+      kind: "live",
+      manifestUrl: "https://manifest.googlevideo.com/live.m3u8",
+    });
   });
 });

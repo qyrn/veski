@@ -12,6 +12,7 @@ export interface ControlBar {
 interface ControlBarActions {
   onNext(): void;
   onTheater(): void;
+  onControlsVisibilityChange(visible: boolean): void;
 }
 
 const IDLE_DELAY_MS = 2500;
@@ -83,6 +84,7 @@ export function mountControlBar(video: HTMLVideoElement, actions: ControlBarActi
   let idleTimer: number | undefined;
   let refreshLoopRunning = false;
   const setIdle = (idle: boolean): void => {
+    if (player.classList.contains("is-idle") !== idle) actions.onControlsVisibilityChange(!idle);
     player.classList.toggle("is-idle", idle);
     if (idle || refreshLoopRunning) return;
     refreshLoopRunning = true;

@@ -8,7 +8,7 @@ function seekBy(video: HTMLVideoElement, offsetSeconds: number): void {
   video.currentTime = Math.min(Math.max(video.currentTime + offsetSeconds, 0), duration);
 }
 
-export type SeekOrVolumeKey = Exclude<ForwardedPlayerKey, "k" | " ">;
+export type SeekOrVolumeKey = Exclude<ForwardedPlayerKey, "k" | " " | "c">;
 
 export function applyPlayerKey(video: HTMLVideoElement, key: SeekOrVolumeKey): void {
   switch (key) {

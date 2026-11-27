@@ -1,6 +1,15 @@
 export const YOUTUBE_ORIGIN = "https://www.youtube.com";
 
-export const FORWARDED_PLAYER_KEYS = ["k", " ", "j", "l", "ArrowLeft", "ArrowRight", "m"] as const;
+export const FORWARDED_PLAYER_KEYS = [
+  "k",
+  " ",
+  "j",
+  "l",
+  "ArrowLeft",
+  "ArrowRight",
+  "m",
+  "c",
+] as const;
 
 export type ForwardedPlayerKey = (typeof FORWARDED_PLAYER_KEYS)[number];
 

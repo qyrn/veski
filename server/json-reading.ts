@@ -13,3 +13,8 @@ export function readNumber(source: JsonObject, key: string): number | null {
   const value = source[key];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
+
+export function readObject(source: JsonObject | null, key: string): JsonObject | null {
+  const value = source?.[key];
+  return isJsonObject(value) ? value : null;
+}

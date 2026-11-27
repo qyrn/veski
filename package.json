@@ -1,6 +1,6 @@
 {
   "name": "veski",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "Lit les vidéos YouTube sans pub en remplaçant le lecteur par le flux de yt-dlp",
@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "check:youtube": "pnpm build && node e2e/youtube-overlay.ts",
+    "check:twitch": "pnpm build && node e2e/twitch-overlay.ts",
     "service:install": "scripts/install-service.sh",
     "release:pack": "scripts/package-release.sh"
   },

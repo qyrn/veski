@@ -69,11 +69,13 @@ export function pinFrameOver(
   const resizeObserver = new ResizeObserver(place);
   const timer = window.setInterval(place, PLACEMENT_CHECK_INTERVAL_MS);
   window.addEventListener("resize", place);
+  document.addEventListener("scroll", place, { capture: true, passive: true });
   document.addEventListener("yt-navigate-finish", place);
   signal.addEventListener("abort", () => {
     resizeObserver.disconnect();
     window.clearInterval(timer);
     window.removeEventListener("resize", place);
+    document.removeEventListener("scroll", place, { capture: true });
     document.removeEventListener("yt-navigate-finish", place);
   });
   place();

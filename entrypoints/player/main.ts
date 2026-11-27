@@ -1,9 +1,9 @@
+import { OVERLAY_HOST_ORIGINS, overlayHostOf } from "../../lib/overlay-host.ts";
 import {
   type ForwardedPlayerKey,
   isForwardedPlayerKey,
   isPageToPlayerMessage,
   type PlayerToPageMessage,
-  YOUTUBE_ORIGIN,
 } from "../../lib/overlay-messages.ts";
 import { type FailureKind, isFailureKind } from "../../lib/playback-failure.ts";
 import { applyPlayerKey, changeVolume } from "../../lib/player-keys.ts";
@@ -17,6 +17,7 @@ import {
   type VideoStreamOption,
 } from "../../lib/stream-catalog.ts";
 import { syncAudioToVideo } from "../../lib/synced-playback.ts";
+import { twitchChannelName } from "../../lib/twitch-channel.ts";
 import {
   probeWithMediaCapabilities,
   rankPlayableVideoOptions,
@@ -27,8 +28,12 @@ import { requireElement } from "./dom.ts";
 import { mountSettingsMenu } from "./settings-menu.ts";
 import { mountSubtitles, type SubtitleControl } from "./subtitles.ts";
 
+const parameters = new URLSearchParams(location.search);
+const overlayHost = overlayHostOf(parameters.get("host"));
+const pageOrigin = OVERLAY_HOST_ORIGINS[overlayHost];
+
 function notifyPage(message: PlayerToPageMessage): void {
-  window.parent.postMessage(message, YOUTUBE_ORIGIN);
+  window.parent.postMessage(message, pageOrigin);
 }
 
 class PlaybackFailure extends Error {
@@ -40,8 +45,8 @@ class PlaybackFailure extends Error {
   }
 }
 
-async function fetchCatalog(videoId: string): Promise<StreamCatalog | LiveCatalog> {
-  const response = await fetch(`${SERVER_ORIGIN}/resolve?v=${videoId}`).catch(() => {
+async function fetchCatalog(path: string): Promise<StreamCatalog | LiveCatalog> {
+  const response = await fetch(`${SERVER_ORIGIN}${path}`).catch(() => {
     throw new PlaybackFailure("server-down", "local server unreachable");
   });
   if (response.ok) return response.json();
@@ -130,14 +135,31 @@ async function playLiveStream(catalog: LiveCatalog): Promise<void> {
   video.play().catch(() => undefined);
 }
 
+function showCatalogHeader(catalog: StreamCatalog | LiveCatalog): void {
+  if (catalog.thumbnailUrl !== null) video.poster = catalog.thumbnailUrl;
+  document.title = catalog.title;
+}
+
+async function startTwitchLive(): Promise<void> {
+  const channel = twitchChannelName(parameters.get("channel") ?? "");
+  if (channel === null) throw new Error("invalid twitch channel");
+  requireElement("player", HTMLElement).classList.add("is-twitch");
+  const catalog = await fetchCatalog(`/twitch/live?channel=${channel}`);
+  if (catalog.kind !== "live") throw new Error("twitch answered a video catalog");
+  showCatalogHeader(catalog);
+  await playLiveStream(catalog);
+}
+
 async function startPlayback(): Promise<void> {
-  const parameters = new URLSearchParams(location.search);
+  if (overlayHost === "twitch") {
+    await startTwitchLive();
+    return;
+  }
   const videoId = parameters.get("v") ?? "";
   if (!isYoutubeVideoId(videoId)) throw new Error("invalid video id");
   video.poster = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-  const catalog = await fetchCatalog(videoId);
-  if (catalog.thumbnailUrl !== null) video.poster = catalog.thumbnailUrl;
-  document.title = catalog.title;
+  const catalog = await fetchCatalog(`/resolve?v=${videoId}`);
+  showCatalogHeader(catalog);
   if (catalog.kind === "live") {
     await playLiveStream(catalog);
     return;
@@ -164,7 +186,7 @@ async function startPlayback(): Promise<void> {
 
 function listenToPageMessages(): void {
   window.addEventListener("message", (event) => {
-    if (event.source !== window.parent || event.origin !== YOUTUBE_ORIGIN) return;
+    if (event.source !== window.parent || event.origin !== pageOrigin) return;
     if (!isPageToPlayerMessage(event.data)) return;
     switch (event.data.type) {
       case "veski:key":

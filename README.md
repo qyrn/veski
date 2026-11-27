@@ -4,7 +4,7 @@
 
 # Veski
 
-Une extension Chrome qui lit les vidéos YouTube sans pub, dans un lecteur posé par-dessus celui de YouTube.
+Une extension Chrome qui lit YouTube sans pub dans son propre lecteur, et qui retire les pubs des lives Twitch.
 
 [![Télécharger](https://img.shields.io/github/v/release/qyrn/veski?label=t%C3%A9l%C3%A9charger&color=ffb020&style=for-the-badge)](../../releases/latest)
 [![Chrome sous Linux](https://img.shields.io/badge/Chrome-Linux-15171d?style=for-the-badge)](../../releases/latest)
@@ -17,7 +17,7 @@ Une extension Chrome qui lit les vidéos YouTube sans pub, dans un lecteur posé
 
 <br />
 
-J'en avais marre des pubs YouTube depuis que j'ai plus Premium. Alors j'ai fait Veski : quand tu ouvres une vidéo, un lecteur à moi se pose par-dessus celui de YouTube et lit la vidéo depuis un petit serveur sur ta machine, du coup la pub passe jamais.
+J'en avais marre des pubs YouTube depuis que j'ai plus Premium. Alors j'ai fait Veski : quand tu ouvres une vidéo, un lecteur à moi se pose par-dessus celui de YouTube et lit la vidéo depuis un petit serveur sur ta machine, du coup la pub passe jamais. Et comme Twitch s'y est mis aussi, Veski enlève les pubs des lives Twitch, directement dans le lecteur de Twitch.
 
 ## 🎬 Ce qu'il y a dedans
 
@@ -68,16 +68,23 @@ Pour les sous-titres, t'as les vrais sous-titres de la vidéo, ceux générés a
 
 Sur un live, Veski lit le flux en direct de YouTube, et la qualité s'adapte toute seule à ta connexion. La barre de progression laisse sa place à un petit badge « En direct ».
 
+## 🎮 Les lives Twitch
+
+Sur Twitch, Veski touche pas au lecteur : tu gardes celui de Twitch, avec le chat, 7TV, le retour au direct et tout le reste. Twitch colle ses pubs directement dans le flux du live, du coup quand une pub arrive, Veski donne au lecteur la même qualité prise comme le ferait un lecteur intégré sur un autre site, qui reçoit pas la pub. Si aucune version propre existe, il coupe la pub, et au pire l'image se fige le temps qu'elle se termine.
+
+> [!NOTE]
+> Les versions sans pub s'arrêtent à 1080p en H.264. Pour que chaque qualité ait la sienne, Veski cache celles au-dessus, souvent le 1440p des gros streamers, et Twitch passe en 1080p60. Veski s'occupe seulement des lives, pas des rediffusions.
+
 ## 📥 Installation
 
 Il te faut Linux avec systemd, Chrome, Node 23.6 ou plus récent, et yt-dlp avec deno (yt-dlp en a besoin pour les défis de YouTube). Sur Arch ou CachyOS : `sudo pacman -S nodejs yt-dlp deno`.
 
 1. Télécharge `veski-x.x.x-linux.tar.gz` sur la [page des versions](../../releases/latest) et décompresse-le là où tu veux le garder, genre dans `~/Applications`.
 2. Dans le dossier décompressé, lance `scripts/install-service.sh` : le serveur démarre tout de suite et se relancera tout seul à chaque ouverture de session.
-3. Ouvre `chrome://extensions`, active le mode développeur, clique sur « Charger l'extension non empaquetée » et choisis le dossier `extension`. Ouvre une vidéo YouTube, c'est prêt !
+3. Ouvre `chrome://extensions`, active le mode développeur, clique sur « Charger l'extension non empaquetée » et choisis le dossier `extension`. Ouvre une vidéo YouTube ou un live Twitch, c'est prêt !
 
 > [!NOTE]
-> Chrome accepte pas d'extension hors Chrome Web Store depuis un fichier, d'où le passage par le mode développeur. Et le serveur écoute seulement sur ta machine (`127.0.0.1:47811`) : s'il est éteint, Veski s'efface et YouTube reprend la main, avec ses pubs.
+> Chrome accepte pas d'extension hors Chrome Web Store depuis un fichier, d'où le passage par le mode développeur. Et le serveur écoute seulement sur ta machine (`127.0.0.1:47811`) : s'il est éteint, Veski s'efface et YouTube reprend la main, avec ses pubs. Twitch, lui, marche sans le serveur.
 
 ## 🔄 Les mises à jour
 
@@ -91,6 +98,8 @@ Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, 
 
 Quand YouTube demande de prouver qu'on n'est pas un robot, yt-dlp réessaie avec ta session YouTube de Chrome. Les cookies sont lus en local via KWallet et partent seulement vers YouTube, comme quand ton navigateur charge la page. Une copie reste 30 minutes dans `/run/user/<ton uid>/veski/`, un dossier en mémoire qui n'est lisible que par toi et qui se vide quand tu te déconnectes. Le reste ne touche pas ton disque : les infos des vidéos restent en mémoire et partent quand le serveur s'arrête.
 
+Sur Twitch, rien ne passe par le serveur local. Quand une pub arrive, Veski demande à Twitch une autre version du live sans ta session, comme un visiteur pas connecté, et rien n'est gardé.
+
 L'extension garde juste ton volume et ta langue de sous-titres, dans le stockage local de Chrome.
 
 ## 🤔 Si ça coince
@@ -99,6 +108,18 @@ L'extension garde juste ton volume et ta langue de sous-titres, dans le stockage
 <summary><b>Le lecteur normal de YouTube revient, avec les pubs</b></summary>
 <br />
 Veski a pas réussi à lire la vidéo et a rendu la main à YouTube. Un petit message en bas à gauche te dit pourquoi : vidéo privée ou réservée aux adultes, YouTube qui bloque, yt-dlp à mettre à jour ou serveur arrêté (<code>systemctl --user status veski</code>), avec quoi faire à chaque fois.
+</details>
+
+<details>
+<summary><b>Une pub Twitch passe quand même</b></summary>
+<br />
+Ouvre la console sur l'onglet Twitch (<code>F12</code>, onglet Console) et filtre sur <code>veski</code>. Chaque qualité dit d'où elle vient : <code>twitch</code> quand y'a pas de pub, <code>embed</code>, <code>popout</code> ou <code>frontpage</code> quand Veski a pris une version sans pub, <code>ad-cut</code> quand il coupe la pub, <code>frozen</code> quand l'image attend qu'elle se termine. Si tu vois <code>ad-shown</code>, aucune version propre était dispo, c'est souvent que Twitch a changé un truc et que Veski a besoin d'une mise à jour.
+</details>
+
+<details>
+<summary><b>Le 1440p a disparu sur certaines chaînes Twitch</b></summary>
+<br />
+C'est voulu : les versions sans pub existent seulement jusqu'à 1080p en H.264, alors Veski cache les qualités qu'il pourrait pas remplacer pendant une pub. Si tu veux le 1440p quand même, désactive Veski dans <code>chrome://extensions</code> le temps du live, avec les pubs qui vont avec.
 </details>
 
 <details>
@@ -120,12 +141,12 @@ La vidéo a aucun sous-titre, même automatique. Le bouton apparaît seulement q
 
 <br />
 
-Extension MV3 avec WXT 0.21 et TypeScript 7, serveur en Node sans dépendance. Node 26+ et pnpm 12+.
+Extension MV3 avec WXT 0.21 et TypeScript 7, serveur en Node sans dépendance. Pour Twitch, pas de serveur : un script se glisse dans le worker du lecteur de Twitch et remplace son `fetch`. Node 26+ et pnpm 12+.
 
 ### Prérequis
 
 - yt-dlp, et deno pour qu'il résolve les signatures de YouTube
-- Chromium pour Playwright, si tu veux lancer le test de bout en bout : `pnpm exec playwright install chromium`
+- Chromium pour Playwright, si tu veux lancer les tests de bout en bout : `pnpm exec playwright install chromium`
 
 ### Commandes
 
@@ -137,6 +158,7 @@ pnpm test             # tests unitaires (Vitest)
 pnpm typecheck
 pnpm lint
 pnpm check:youtube    # build puis vrai test sur youtube.com dans Chromium, serveur lancé requis
+pnpm check:twitch     # build puis vrai test sur un live Twitch, avec une fausse pub injectée
 pnpm service:install  # installe le serveur en service systemd depuis les sources
 pnpm release:pack     # construit l'archive de release dans dist/release
 ```
@@ -145,14 +167,14 @@ Pour publier une version : monte le numéro dans `package.json`, lance `pnpm rel
 
 L'icône vient de `assets/icon.svg`. Pour la régénérer : `rsvg-convert -w 128 -h 128 assets/icon.svg -o public/icon/128.png`, pareil pour 16, 32, 48 et 96.
 
-| Dossier              | Rôle                                                                |
-| -------------------- | ------------------------------------------------------------------- |
-| `server/`            | Le serveur local : appelle yt-dlp, sert les flux et les sous-titres |
-| `entrypoints/`       | Le script posé sur YouTube et la page du lecteur                    |
-| `entrypoints/player` | Le lecteur : contrôles, réglages, sous-titres                       |
-| `lib/`               | Le code partagé : messages, choix du flux, synchro image et son     |
-| `e2e/`               | Le test de bout en bout avec Playwright                             |
-| `scripts/`           | L'installation du service systemd                                   |
+| Dossier              | Rôle                                                                              |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `server/`            | Le serveur local : appelle yt-dlp, sert les flux et les sous-titres               |
+| `entrypoints/`       | Les scripts posés sur YouTube et Twitch, et la page du lecteur                    |
+| `entrypoints/player` | Le lecteur : contrôles, réglages, sous-titres                                     |
+| `lib/`               | Le code partagé : messages, choix du flux, synchro image et son, playlists Twitch |
+| `e2e/`               | Les tests de bout en bout avec Playwright                                         |
+| `scripts/`           | L'installation du service systemd                                                 |
 
 </details>
 

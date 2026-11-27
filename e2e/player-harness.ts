@@ -13,7 +13,7 @@ export interface OverlayState {
   paused: boolean;
   playbackRates: [number, number];
   live: boolean;
-  youtubePaused: boolean;
+  youtubeMuted: boolean;
   overlayCount: number;
 }
 
@@ -46,7 +46,7 @@ export async function readOverlayState(page: Page): Promise<OverlayState> {
   const youtube = await page.evaluate((selector) => {
     const youtubeVideo = document.querySelector<HTMLVideoElement>("#movie_player video");
     return {
-      youtubePaused: youtubeVideo?.paused ?? true,
+      youtubeMuted: youtubeVideo?.muted ?? true,
       overlayCount: document.querySelectorAll(selector).length,
     };
   }, OVERLAY_SELECTOR);

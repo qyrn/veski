@@ -26,7 +26,7 @@ function expectHealthyPlayback(state: OverlayState, videoId: string): void {
   expectThat(state.overlayCount === 1, "exactly one overlay on the page");
   expectThat(state.videoHeight >= 720, `stream is HD (${state.videoHeight}p)`);
   expectThat(!state.paused, "overlay video is playing");
-  expectThat(state.youtubePaused, "YouTube's own video stays paused underneath");
+  expectThat(state.youtubeMuted, "YouTube's own player stays muted underneath");
   expectThat(
     Math.abs(state.audioDrift) < MAX_AUDIO_DRIFT_SECONDS,
     `audio within ${MAX_AUDIO_DRIFT_SECONDS}s of video (${state.audioDrift.toFixed(3)}s)`,

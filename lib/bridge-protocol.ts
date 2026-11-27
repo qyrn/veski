@@ -1,0 +1,59 @@
+export const BRIDGE_COMMAND_EVENT = "veski:bridge-command";
+export const BRIDGE_REPORT_EVENT = "veski:bridge-report";
+
+export type BridgeCommand =
+  | { action: "shadow"; time: number; paused: boolean; rate: number; followTime: boolean }
+  | { action: "release"; resumePlayback: boolean };
+
+export type BridgeReport = { type: "resume-point"; time: number };
+
+function parse(detail: unknown): Record<string, unknown> | null {
+  if (typeof detail !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(detail);
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+export function readBridgeCommand(detail: unknown): BridgeCommand | null {
+  const data = parse(detail);
+  if (data === null) return null;
+  if (
+    data.action === "shadow" &&
+    isFiniteNumber(data.time) &&
+    typeof data.paused === "boolean" &&
+    isFiniteNumber(data.rate) &&
+    typeof data.followTime === "boolean"
+  ) {
+    return {
+      action: "shadow",
+      time: data.time,
+      paused: data.paused,
+      rate: data.rate,
+      followTime: data.followTime,
+    };
+  }
+  if (data.action === "release" && typeof data.resumePlayback === "boolean") {
+    return { action: "release", resumePlayback: data.resumePlayback };
+  }
+  return null;
+}
+
+export function readBridgeReport(detail: unknown): BridgeReport | null {
+  const data = parse(detail);
+  if (data === null || data.type !== "resume-point" || !isFiniteNumber(data.time)) return null;
+  return { type: "resume-point", time: data.time };
+}
+
+export function sendBridgeCommand(command: BridgeCommand): void {
+  document.dispatchEvent(
+    new CustomEvent(BRIDGE_COMMAND_EVENT, { detail: JSON.stringify(command) }),
+  );
+}

@@ -1,3 +1,8 @@
+import {
+  BRIDGE_REPORT_EVENT,
+  readBridgeReport,
+  sendBridgeCommand,
+} from "../lib/bridge-protocol.ts";
 import { showFallbackToast } from "../lib/fallback-toast.ts";
 import {
   isForwardedPlayerKey,
@@ -12,8 +17,7 @@ import {
   goToNextVideoIfYoutubeWould,
   isEditableTarget,
   isYoutubeMainVideo,
-  pauseYoutubeMainVideo,
-  resumeYoutubeMainVideo,
+  muteYoutubeMainVideo,
   toggleTheaterMode,
   waitForMoviePlayer,
 } from "../lib/youtube-page.ts";
@@ -47,7 +51,10 @@ export default defineContentScript({
       activeOverlay?.frame.contentWindow?.postMessage(message, extensionOrigin);
     };
 
-    const removeOverlay = (): void => {
+    const removeOverlay = (resumeYoutube: boolean): void => {
+      if (activeOverlay !== null) {
+        sendBridgeCommand({ action: "release", resumePlayback: resumeYoutube });
+      }
       activeOverlay?.mountAbort.abort();
       activeOverlay?.frame.remove();
       activeOverlay = null;
@@ -61,13 +68,13 @@ export default defineContentScript({
       overlay.frame.src = frameUrl.href;
       pinFrameOver(overlay.frame, findMoviePlayer, overlay.mountAbort.signal);
       document.body.append(overlay.frame);
-      pauseYoutubeMainVideo();
+      muteYoutubeMainVideo();
     };
 
     const syncOverlayWithUrl = (): void => {
       const videoId = watchedVideoId(new URL(location.href));
       if (videoId === activeOverlay?.videoId) return;
-      removeOverlay();
+      removeOverlay(false);
       if (videoId === null || videoIdsLeftToYoutube.has(videoId)) return;
       const frame = document.createElement("iframe");
       frame.setAttribute("style", OVERLAY_STYLE);
@@ -80,14 +87,13 @@ export default defineContentScript({
     const leaveVideoToYoutube = (): void => {
       if (activeOverlay === null) return;
       videoIdsLeftToYoutube.add(activeOverlay.videoId);
-      removeOverlay();
-      resumeYoutubeMainVideo();
+      removeOverlay(true);
     };
 
     document.addEventListener(
       "play",
       (event) => {
-        if (activeOverlay !== null && isYoutubeMainVideo(event.target)) event.target.pause();
+        if (activeOverlay !== null && isYoutubeMainVideo(event.target)) event.target.muted = true;
       },
       { capture: true },
     );
@@ -101,6 +107,15 @@ export default defineContentScript({
           showFallbackToast(event.data.kind);
           leaveVideoToYoutube();
           return;
+        case "veski:state":
+          sendBridgeCommand({
+            action: "shadow",
+            time: event.data.time,
+            paused: event.data.paused,
+            rate: event.data.rate,
+            followTime: !event.data.live,
+          });
+          return;
         case "veski:ended":
           goToNextVideoIfYoutubeWould();
           return;
@@ -111,6 +126,13 @@ export default defineContentScript({
           toggleTheaterMode();
           return;
       }
+    });
+
+    document.addEventListener(BRIDGE_REPORT_EVENT, (event) => {
+      const report = readBridgeReport(event instanceof CustomEvent ? event.detail : null);
+      const startRequested = new URL(location.href).searchParams.has("t");
+      if (report === null || activeOverlay === null || startRequested) return;
+      postToPlayer({ type: "veski:resume", seconds: report.time });
     });
 
     window.addEventListener(

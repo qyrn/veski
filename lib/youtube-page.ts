@@ -29,15 +29,8 @@ export function isYoutubeMainVideo(target: EventTarget | null): target is HTMLVi
   return target instanceof HTMLVideoElement && target.closest(`#${MOVIE_PLAYER_ID}`) !== null;
 }
 
-export function pauseYoutubeMainVideo(): void {
-  for (const video of findMoviePlayer()?.querySelectorAll("video") ?? []) video.pause();
-}
-
-export function resumeYoutubeMainVideo(): void {
-  findMoviePlayer()
-    ?.querySelector("video")
-    ?.play()
-    .catch(() => undefined);
+export function muteYoutubeMainVideo(): void {
+  for (const video of findMoviePlayer()?.querySelectorAll("video") ?? []) video.muted = true;
 }
 
 export function goToNextVideo(): void {

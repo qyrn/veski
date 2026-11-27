@@ -60,6 +60,8 @@ const video = requireElement("video", HTMLVideoElement);
 const audio = requireElement("audio", HTMLAudioElement);
 let currentVideoOption: VideoStreamOption | null = null;
 const LIVE_STARTING_BANDWIDTH = 8_000_000;
+const STATE_REPORT_INTERVAL_MS = 1000;
+const RESUME_ONLY_BEFORE_SECONDS = 5;
 
 const reportFailure = (kind: FailureKind, detail: string): void =>
   notifyPage({ type: "veski:failed", kind, detail });
@@ -155,9 +157,35 @@ function listenToPageMessages(): void {
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== YOUTUBE_ORIGIN) return;
     if (!isPageToPlayerMessage(event.data)) return;
-    if (event.data.type === "veski:key") handlePlayerKey(event.data.key);
-    else video.currentTime = event.data.seconds;
+    switch (event.data.type) {
+      case "veski:key":
+        handlePlayerKey(event.data.key);
+        return;
+      case "veski:seek":
+        video.currentTime = event.data.seconds;
+        return;
+      case "veski:resume":
+        if (video.currentTime < RESUME_ONLY_BEFORE_SECONDS) video.currentTime = event.data.seconds;
+        return;
+    }
   });
+}
+
+function reportPlaybackState(): void {
+  notifyPage({
+    type: "veski:state",
+    time: video.currentTime,
+    paused: video.paused,
+    rate: video.playbackRate,
+    live: requireElement("player", HTMLElement).classList.contains("is-live"),
+  });
+}
+
+function shareStateWithYoutube(): void {
+  for (const eventName of ["play", "pause", "seeked", "ratechange"]) {
+    video.addEventListener(eventName, reportPlaybackState);
+  }
+  window.setInterval(reportPlaybackState, STATE_REPORT_INTERVAL_MS);
 }
 
 function listenToOwnKeys(): void {
@@ -196,6 +224,7 @@ function reportMediaFailure(event: Event): void {
 video.addEventListener("error", reportMediaFailure);
 audio.addEventListener("error", reportMediaFailure);
 video.addEventListener("ended", () => notifyPage({ type: "veski:ended" }));
+shareStateWithYoutube();
 listenToPageMessages();
 listenToOwnKeys();
 startPlayback().catch((error: unknown) => {

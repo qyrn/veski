@@ -8,6 +8,8 @@ import { twitchChannelName } from "./twitch-channel.ts";
 import {
   findMatchingVariant,
   hasAdSegments,
+  heightOf,
+  keepMasterVariants,
   liveSegmentsAfterLastAd,
   parseTwitchMaster,
   type TwitchVariant,
@@ -19,17 +21,22 @@ export type PlaylistOutcome = "twitch" | BackupPlayerType | "ad-cut" | "frozen" 
 
 interface WatchedVariant {
   login: string;
-  supportedCodecs: string;
   variant: TwitchVariant;
 }
 
 const USHER_MASTER_PATTERN =
   /^https:\/\/usher\.ttvnw\.net\/api\/(?:v2\/)?channel\/hls\/([A-Za-z0-9_]+)\.m3u8/;
 const MAX_WATCHED_VARIANTS = 100;
-const DEFAULT_SUPPORTED_CODECS = "h264";
+const BACKUP_VIDEO_CODEC = "avc1";
+const BACKUP_MAX_HEIGHT = 1080;
 
 function requestUrl(input: RequestInfo | URL): string {
   return input instanceof Request ? input.url : String(input);
+}
+
+function backupCanReplace(variant: TwitchVariant): boolean {
+  const codecMatches = variant.videoCodec === null || variant.videoCodec === BACKUP_VIDEO_CODEC;
+  return codecMatches && heightOf(variant) <= BACKUP_MAX_HEIGHT;
 }
 
 function playlistResponse(body: string, original: Response): Response {
@@ -58,7 +65,7 @@ export function createAdFreeFetch(
   };
 
   const backupKey = (watched: WatchedVariant, playerType: BackupPlayerType): string =>
-    `${watched.login}/${playerType}/${watched.supportedCodecs}`;
+    `${watched.login}/${playerType}`;
 
   const backupStream = async (
     watched: WatchedVariant,
@@ -67,12 +74,7 @@ export function createAdFreeFetch(
     const key = backupKey(watched, playerType);
     const cached = await backupStreams.get(key)?.catch(() => null);
     if (cached !== undefined && cached !== null && cached.expiresAtMs > Date.now()) return cached;
-    const loading = fetchBackupStream(
-      baseFetch,
-      watched.login,
-      playerType,
-      watched.supportedCodecs,
-    );
+    const loading = fetchBackupStream(baseFetch, watched.login, playerType);
     backupStreams.set(key, loading);
     return loading;
   };
@@ -120,18 +122,25 @@ export function createAdFreeFetch(
     return frozen ?? original;
   };
 
-  const watchMaster = async (
-    login: string,
-    supportedCodecs: string,
-    response: Response,
-  ): Promise<void> => {
+  const replaceableMaster = (login: string, master: string): string => {
+    const variants = parseTwitchMaster(master);
+    const kept = variants.filter(backupCanReplace);
+    if (kept.length === 0 || kept.length === variants.length) return master;
+    const dropped = variants.filter((variant) => !backupCanReplace(variant));
+    report(
+      `${login} hides ${dropped.map((variant) => `${variant.name ?? variant.resolution} ${variant.videoCodec}`).join(", ")}: no ad-free copy exists`,
+    );
+    return keepMasterVariants(master, backupCanReplace);
+  };
+
+  const watchMaster = (login: string, master: string): void => {
     if (watchedVariants.size > MAX_WATCHED_VARIANTS) {
       watchedVariants.clear();
       lastPlayable.clear();
       lastOutcome.clear();
     }
-    for (const variant of parseTwitchMaster(await response.text())) {
-      watchedVariants.set(variant.mediaUrl, { login, supportedCodecs, variant });
+    for (const variant of parseTwitchMaster(master)) {
+      watchedVariants.set(variant.mediaUrl, { login, variant });
     }
   };
 
@@ -141,17 +150,16 @@ export function createAdFreeFetch(
     watched: WatchedVariant | undefined,
     response: Response,
   ): Promise<Response> => {
+    const original = await response.clone().text();
     if (watched !== undefined) {
-      const original = await response.clone().text();
       const served = await adFreePlaylist(url, watched, original);
       return served === original ? response : playlistResponse(served, response);
     }
     const login = twitchChannelName(masterLogin ?? "");
-    const supportedCodecs = new URL(url).searchParams.get("supported_codecs");
-    if (login !== null) {
-      await watchMaster(login, supportedCodecs ?? DEFAULT_SUPPORTED_CODECS, response.clone());
-    }
-    return response;
+    if (login === null) return response;
+    const master = replaceableMaster(login, original);
+    watchMaster(login, master);
+    return master === original ? response : playlistResponse(master, response);
   };
 
   return async (input, init) => {

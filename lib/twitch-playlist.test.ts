@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   findMatchingVariant,
   hasAdSegments,
+  keepMasterVariants,
   liveSegmentsAfterLastAd,
   parseTwitchMaster,
 } from "./twitch-playlist.ts";
@@ -85,6 +86,16 @@ describe("parseTwitchMaster", () => {
       "1080p60",
       "360p30",
     ]);
+  });
+});
+
+describe("keepMasterVariants", () => {
+  it("drops a quality with its media line and keeps the rest intact", () => {
+    const kept = keepMasterVariants(MASTER, (variant) => variant.name === "720p60");
+    expect(kept).not.toContain("1080p60");
+    expect(kept).toContain('GROUP-ID="720p60"');
+    expect(kept).toContain("https://euc11.playlist.ttvnw.net/v1/playlist/mid.m3u8");
+    expect(kept).toContain("#EXT-X-TWITCH-INFO");
   });
 });
 

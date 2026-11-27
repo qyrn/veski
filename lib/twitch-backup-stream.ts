@@ -55,7 +55,6 @@ export async function fetchBackupStream(
   fetchFunction: FetchFunction,
   login: string,
   playerType: BackupPlayerType,
-  supportedCodecs: string,
 ): Promise<BackupStream> {
   const token = await fetchAccessToken(fetchFunction, login, playerType);
   const url = new URL(`${USHER_URL}/${login}.m3u8`);
@@ -63,7 +62,7 @@ export async function fetchBackupStream(
     allow_source: "true",
     platform: "web",
     player: "twitchweb",
-    supported_codecs: supportedCodecs,
+    supported_codecs: "h264",
     playlist_include_framerate: "true",
     p: String(Math.floor(Math.random() * 9_000_000) + 1_000_000),
     sig: token.signature,

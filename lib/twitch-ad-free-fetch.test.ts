@@ -83,7 +83,7 @@ describe("createAdFreeFetch", () => {
     const nextPlaylist = await openLive();
     expect(await nextPlaylist()).toBe(playlist("live", "live"));
     expect(gqlCalls).toEqual(["embed"]);
-    expect(backupCodecs).toEqual(["h264,av1"]);
+    expect(backupCodecs).toEqual(["h264"]);
     expect(reports).toEqual(["nix 1080p60 embed"]);
   });
 
@@ -138,6 +138,38 @@ describe("createAdFreeFetch", () => {
     await adFreeFetch(SITE_MASTER_URL);
     const served = await (await adFreeFetch(SITE_MEDIA_URL)).text();
     expect(served).not.toContain("Amazon");
+  });
+
+  it("hides the qualities no ad-free copy can replace", async () => {
+    const quadHdMaster = [
+      "#EXTM3U",
+      '#EXT-X-STREAM-INF:BANDWIDTH=12000000,RESOLUTION=2560x1440,CODECS="hev1.1.2.L150,mp4a.40.2",STABLE-VARIANT-ID="1440p60"',
+      "https://euc12.playlist.ttvnw.net/v1/playlist/site-1440.m3u8",
+      '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080,CODECS="hev1.1.2.L120,mp4a.40.2",STABLE-VARIANT-ID="1080p60-hevc"',
+      "https://euc12.playlist.ttvnw.net/v1/playlist/site-1080-hevc.m3u8",
+      '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080,CODECS="avc1.4D401F,mp4a.40.2",STABLE-VARIANT-ID="1080p60"',
+      SITE_MEDIA_URL,
+    ].join("\n");
+    const quadHdFetch: typeof fetch = async (input, init) =>
+      String(input) === SITE_MASTER_URL ? new Response(quadHdMaster) : fakeTwitch(input, init);
+    const adFreeFetch = createAdFreeFetch(quadHdFetch, (message) => reports.push(message));
+    const served = await (await adFreeFetch(SITE_MASTER_URL)).text();
+    expect(served.split("\n").filter((line) => line.startsWith("https://"))).toEqual([
+      SITE_MEDIA_URL,
+    ]);
+    expect(reports).toEqual(["nix hides 1440p60 hev1, 1080p60-hevc hev1: no ad-free copy exists"]);
+  });
+
+  it("keeps the qualities when nothing could replace them anyway", async () => {
+    const hevcOnly = [
+      "#EXTM3U",
+      '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080,CODECS="hev1.1.2.L120,mp4a.40.2",STABLE-VARIANT-ID="1080p60"',
+      SITE_MEDIA_URL,
+    ].join("\n");
+    const hevcFetch: typeof fetch = async (input, init) =>
+      String(input) === SITE_MASTER_URL ? new Response(hevcOnly) : fakeTwitch(input, init);
+    const adFreeFetch = createAdFreeFetch(hevcFetch, () => undefined);
+    expect(await (await adFreeFetch(SITE_MASTER_URL)).text()).toBe(hevcOnly);
   });
 
   it("lets every other request through untouched", async () => {

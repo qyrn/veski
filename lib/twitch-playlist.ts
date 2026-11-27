@@ -65,7 +65,7 @@ export function parseTwitchMaster(text: string): TwitchVariant[] {
   return variants;
 }
 
-function heightOf(variant: TwitchVariant): number {
+export function heightOf(variant: TwitchVariant): number {
   return Number(variant.resolution?.split("x")[1] ?? "0");
 }
 
@@ -88,6 +88,27 @@ export function findMatchingVariant(
       Math.abs(heightOf(first) - wantedHeight) - Math.abs(heightOf(second) - wantedHeight),
   );
   return sameName ?? sameResolution ?? closest ?? null;
+}
+
+export function keepMasterVariants(
+  text: string,
+  keep: (variant: TwitchVariant) => boolean,
+): string {
+  const keptUrls = new Set(
+    parseTwitchMaster(text)
+      .filter(keep)
+      .map((variant) => variant.mediaUrl),
+  );
+  const lines = splitLines(text);
+  const droppedIndexes = new Set<number>();
+  lines.forEach((line, index) => {
+    if (!line.startsWith("#EXT-X-STREAM-INF:")) return;
+    const mediaUrl = lines[index + 1];
+    if (mediaUrl === undefined || keptUrls.has(mediaUrl)) return;
+    droppedIndexes.add(index).add(index + 1);
+    if (lines[index - 1]?.startsWith("#EXT-X-MEDIA:")) droppedIndexes.add(index - 1);
+  });
+  return lines.filter((_line, index) => !droppedIndexes.has(index)).join("\n");
 }
 
 function isAdTitle(extinfLine: string): boolean {

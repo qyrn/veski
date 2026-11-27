@@ -1,5 +1,5 @@
 :root {
-  --veski-amber: #ffb020;
+  --veski-red: #ff0033;
   --veski-text: #ffffff;
   --veski-text-muted: rgba(255, 255, 255, 0.7);
   --veski-track: rgba(255, 255, 255, 0.2);
@@ -121,7 +121,7 @@ video {
   bottom: 9px;
   height: 3px;
   border-radius: 2px;
-  background: var(--veski-amber);
+  background: var(--veski-red);
 }
 
 video::cue {
@@ -179,7 +179,7 @@ video::cue {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--veski-amber);
+  background: var(--veski-red);
 }
 
 .player.is-live .live-badge {
@@ -229,7 +229,7 @@ video::cue {
 }
 
 .progress-played {
-  background: var(--veski-amber);
+  background: var(--veski-red);
 }
 
 .progress-thumb {
@@ -240,7 +240,7 @@ video::cue {
   height: 13px;
   margin-left: -6.5px;
   border-radius: 50%;
-  background: var(--veski-amber);
+  background: var(--veski-red);
   transform: scale(0);
   transition: transform 0.1s ease;
 }
@@ -289,6 +289,17 @@ video::cue {
 
 .progress-time {
   font-variant-numeric: tabular-nums;
+}
+
+.progress-sponsorblock {
+  position: absolute;
+  inset: 0;
+}
+
+.progress-sponsorblock-segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
 }
 
 .progress-chapters {
@@ -415,7 +426,7 @@ video::cue {
 .progress:focus-visible,
 .volume .volume-slider:focus-visible,
 .menu-row:focus-visible {
-  outline: 2px solid var(--veski-amber);
+  outline: 2px solid var(--veski-red);
   outline-offset: -4px;
   border-radius: 6px;
 }

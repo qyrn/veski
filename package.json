@@ -1,0 +1,27 @@
+{
+  "name": "veski",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lit les vidéos YouTube sans pub en remplaçant le lecteur par le flux de yt-dlp",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "postinstall": "wxt prepare",
+    "server": "node server/main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check:youtube": "pnpm build && node e2e/youtube-overlay.ts",
+    "service:install": "scripts/install-service.sh"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "playwright": "1.64.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

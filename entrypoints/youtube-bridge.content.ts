@@ -3,6 +3,7 @@ import {
   BRIDGE_REPORT_EVENT,
   readBridgeCommand,
 } from "../lib/bridge-protocol.ts";
+import { isYoutubeMainVideo } from "../lib/youtube-page.ts";
 import { createShadowController, type YoutubePlayerApi } from "../lib/youtube-shadow.ts";
 
 const REQUIRED_METHODS = [
@@ -48,6 +49,25 @@ export default defineContentScript({
       const command = readBridgeCommand(event instanceof CustomEvent ? event.detail : null);
       if (command !== null) shadow.handle(command);
     });
+    let lastPlaybackTime: number | null = null;
+    document.addEventListener(
+      "timeupdate",
+      (event) => {
+        if (!isYoutubeMainVideo(event.target) || event.target.seeking) return;
+        lastPlaybackTime = event.target.currentTime;
+      },
+      { capture: true },
+    );
+    document.addEventListener(
+      "seeking",
+      (event) => {
+        if (!isYoutubeMainVideo(event.target)) return;
+        const to = event.target.currentTime;
+        if (lastPlaybackTime !== null) shadow.noticeSeek(lastPlaybackTime, to);
+        lastPlaybackTime = to;
+      },
+      { capture: true },
+    );
     window.addEventListener("pagehide", shadow.restoreSound);
   },
 });

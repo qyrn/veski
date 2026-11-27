@@ -87,6 +87,37 @@ describe("createShadowController", () => {
     expect(calls).toContain("seek 20");
   });
 
+  it("reports a skip made on the YouTube video by another extension", () => {
+    const { controller, reports, shadow } = setup({ time: 58, state: 1, muted: true });
+    shadow(58);
+    shadow(59);
+    controller.noticeSeek(60, 95);
+    expect(reports.filter((report) => report.type === "skip")).toEqual([
+      { type: "skip", from: 60, to: 95 },
+    ]);
+  });
+
+  it("ignores its own seeks, backward seeks and seeks far from Veski", () => {
+    const { controller, reports, shadow } = setup({ time: 10, state: 1, muted: true });
+    shadow(10);
+    shadow(200);
+    controller.noticeSeek(14, 200.2);
+    controller.noticeSeek(200, 150);
+    controller.noticeSeek(20, 120);
+    expect(reports.filter((report) => report.type === "skip")).toEqual([]);
+  });
+
+  it("ignores seeks before Veski is followed and during ads", () => {
+    const beforeSync = setup({ time: 0, state: -1, muted: true });
+    beforeSync.controller.noticeSeek(0, 312);
+    expect(beforeSync.reports).toEqual([]);
+
+    const duringAd = setup({ time: 58, state: 1, muted: true }, true);
+    duringAd.shadow(58);
+    duringAd.controller.noticeSeek(58, 95);
+    expect(duringAd.reports).toEqual([]);
+  });
+
   it("gives the sound back only when it muted YouTube itself", () => {
     const mutedByVeski = setup({ time: 0, state: 1, muted: false });
     mutedByVeski.shadow(0);

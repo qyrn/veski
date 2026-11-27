@@ -9,6 +9,7 @@ import { type FailureKind, isFailureKind } from "../../lib/playback-failure.ts";
 import { applyPlayerKey, changeVolume } from "../../lib/player-keys.ts";
 import { pickPreferredLevel, type QualityLevel, qualityLevels } from "../../lib/quality-levels.ts";
 import { readPreferredQuality, savePreferredQuality } from "../../lib/quality-memory.ts";
+import { decideRelayedSkip, type RelayedSkip } from "../../lib/relayed-skip.ts";
 import { SERVER_ORIGIN } from "../../lib/server-address.ts";
 import {
   isYoutubeVideoId,
@@ -71,6 +72,7 @@ const reportFailure = (kind: FailureKind, detail: string): void =>
 
 let subtitles: SubtitleControl | null = null;
 let leadingMediaElement = (): HTMLMediaElement => video;
+let pendingSkip: RelayedSkip | null = null;
 
 const controls: ControlBar = mountControlBar(video, {
   onNext: () => notifyPage({ type: "veski:next" }),
@@ -167,6 +169,15 @@ async function startPlayback(): Promise<void> {
   video.play().catch(() => undefined);
 }
 
+function applyPendingSkip(): void {
+  if (pendingSkip === null) return;
+  const clock = leadingMediaElement();
+  const decision = decideRelayedSkip(clock.currentTime, pendingSkip);
+  if (decision === "wait") return;
+  if (decision === "jump") clock.currentTime = pendingSkip.to;
+  pendingSkip = null;
+}
+
 function listenToPageMessages(): void {
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== YOUTUBE_ORIGIN) return;
@@ -180,6 +191,10 @@ function listenToPageMessages(): void {
         return;
       case "veski:resume":
         if (video.currentTime < RESUME_ONLY_BEFORE_SECONDS) video.currentTime = event.data.seconds;
+        return;
+      case "veski:skip":
+        pendingSkip = { from: event.data.from, to: event.data.to };
+        applyPendingSkip();
         return;
     }
   });
@@ -244,6 +259,8 @@ function reportMediaFailure(event: Event): void {
 video.addEventListener("error", reportMediaFailure);
 audio.addEventListener("error", reportMediaFailure);
 video.addEventListener("ended", () => notifyPage({ type: "veski:ended" }));
+video.addEventListener("timeupdate", applyPendingSkip);
+audio.addEventListener("timeupdate", applyPendingSkip);
 shareStateWithYoutube();
 listenToPageMessages();
 listenToOwnKeys();

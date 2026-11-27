@@ -146,8 +146,12 @@ export default defineContentScript({
 
     document.addEventListener(BRIDGE_REPORT_EVENT, (event) => {
       const report = readBridgeReport(event instanceof CustomEvent ? event.detail : null);
-      const startRequested = new URL(location.href).searchParams.has("t");
-      if (report === null || activeOverlay === null || startRequested) return;
+      if (report === null || activeOverlay === null) return;
+      if (report.type === "skip") {
+        postToPlayer({ type: "veski:skip", from: report.from, to: report.to });
+        return;
+      }
+      if (new URL(location.href).searchParams.has("t")) return;
       postToPlayer({ type: "veski:resume", seconds: report.time });
     });
 

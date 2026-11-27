@@ -55,6 +55,36 @@ async function checkKeyboard(page: Page): Promise<void> {
   await pressKey(page, "m", 200);
 }
 
+async function checkSponsorBlockSkip(page: Page): Promise<void> {
+  const start = await readOverlayState(page);
+  const skip = { from: start.currentTime + 1.5, to: start.currentTime + 40 };
+  await page.evaluate(({ from, to }) => {
+    const youtubeVideo = document.querySelector<HTMLVideoElement>("#movie_player video");
+    if (youtubeVideo === null) throw new Error("YouTube video missing");
+    let fakeTime = from;
+    Object.defineProperty(youtubeVideo, "currentTime", {
+      configurable: true,
+      get: () => fakeTime,
+    });
+    youtubeVideo.dispatchEvent(new Event("timeupdate"));
+    fakeTime = to;
+    youtubeVideo.dispatchEvent(new Event("seeking"));
+    Reflect.deleteProperty(youtubeVideo, "currentTime");
+  }, skip);
+  const beforeSkip = await readOverlayState(page);
+  expectThat(beforeSkip.currentTime < skip.from, "Veski waits for the start of the skipped part");
+  await waitUntil(
+    page,
+    async () => (await readOverlayState(page)).currentTime >= skip.to,
+    "Veski to follow the SponsorBlock skip",
+  );
+  const afterSkip = await readOverlayState(page);
+  expectThat(
+    afterSkip.currentTime >= skip.to && !afterSkip.paused,
+    "a SponsorBlock skip on YouTube's video is replayed in Veski",
+  );
+}
+
 async function checkFarSeek(page: Page): Promise<void> {
   await playerFrame(page).evaluate(() => {
     const bar = document.getElementById("progress");
@@ -217,6 +247,7 @@ try {
   await openVideo(page, BIG_BUCK_BUNNY);
   expectHealthyPlayback(await waitForPlayback(page, BIG_BUCK_BUNNY), BIG_BUCK_BUNNY);
   await checkKeyboard(page);
+  await checkSponsorBlockSkip(page);
   await checkQualityAndSpeed(page);
   await checkFarSeek(page);
   await checkTheaterMode(page);

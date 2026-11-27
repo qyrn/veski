@@ -28,7 +28,8 @@ export type ForwardedPlayerKey = (typeof FORWARDED_PLAYER_KEYS)[number];
 export type PageToPlayerMessage =
   | { type: "veski:key"; key: ForwardedPlayerKey }
   | { type: "veski:seek"; seconds: number }
-  | { type: "veski:resume"; seconds: number };
+  | { type: "veski:resume"; seconds: number }
+  | { type: "veski:skip"; from: number; to: number };
 
 export type PlayerToPageMessage =
   | { type: "veski:ended" }
@@ -47,6 +48,9 @@ function readField(data: unknown, field: string): unknown {
     : undefined;
 }
 
+const isPlaybackPosition = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
 export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessage {
   const type = readField(data, "type");
   if (type === "veski:key") {
@@ -54,8 +58,12 @@ export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessag
     return typeof key === "string" && isForwardedPlayerKey(key);
   }
   if (type === "veski:seek" || type === "veski:resume") {
-    const seconds = readField(data, "seconds");
-    return typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0;
+    return isPlaybackPosition(readField(data, "seconds"));
+  }
+  if (type === "veski:skip") {
+    const from = readField(data, "from");
+    const to = readField(data, "to");
+    return isPlaybackPosition(from) && isPlaybackPosition(to) && to > from;
   }
   return false;
 }

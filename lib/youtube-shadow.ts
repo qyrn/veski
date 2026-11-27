@@ -20,6 +20,10 @@ const MAX_SHADOW_DRIFT_SECONDS = 3;
 const MIN_RESUME_SECONDS = 5;
 const RESUME_CHECK_TIMEOUT_MS = 6000;
 const SHADOW_QUALITY = "tiny";
+const MIN_SKIP_SECONDS = 1;
+const OWN_SEEK_TOLERANCE_SECONDS = 1.5;
+const OWN_SEEK_WINDOW_MS = 3000;
+const MAX_SKIP_ORIGIN_DISTANCE_SECONDS = MAX_SHADOW_DRIFT_SECONDS + 2;
 
 export interface ShadowEnvironment {
   findPlayer(): YoutubePlayerApi | null;
@@ -30,6 +34,7 @@ export interface ShadowEnvironment {
 
 export interface ShadowController {
   handle(command: BridgeCommand): void;
+  noticeSeek(from: number, to: number): void;
   restoreSound(): void;
 }
 
@@ -38,6 +43,8 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
   let resumeCheckDeadline: number | null = null;
   let resumeChecked = false;
   let qualityLowered = false;
+  let followedTime: number | null = null;
+  let ownSeek: { target: number; at: number } | null = null;
 
   const restoreSound = (): void => {
     if (!mutedByVeski) return;
@@ -83,12 +90,30 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
     const state = player.getPlayerState();
     if (paused && state === PLAYING) player.pauseVideo();
     if (!paused && state !== PLAYING && state !== BUFFERING) player.playVideo();
+    followedTime = followTime ? time : null;
     if (followTime && Math.abs(player.getCurrentTime() - time) > MAX_SHADOW_DRIFT_SECONDS) {
+      ownSeek = { target: time, at: environment.now() };
       player.seekTo(time, true);
     }
   };
 
+  const isOwnSeek = (to: number): boolean => {
+    if (ownSeek === null || environment.now() - ownSeek.at > OWN_SEEK_WINDOW_MS) return false;
+    const matches = Math.abs(to - ownSeek.target) <= OWN_SEEK_TOLERANCE_SECONDS;
+    if (matches) ownSeek = null;
+    return matches;
+  };
+
+  const noticeSeek = (from: number, to: number): void => {
+    if (isOwnSeek(to) || !resumeChecked || followedTime === null) return;
+    if (environment.isAdShowing() || to - from < MIN_SKIP_SECONDS) return;
+    if (Math.abs(from - followedTime) > MAX_SKIP_ORIGIN_DISTANCE_SECONDS) return;
+    environment.report({ type: "skip", from, to });
+  };
+
   const reset = (): void => {
+    followedTime = null;
+    ownSeek = null;
     resumeChecked = false;
     qualityLowered = false;
     resumeCheckDeadline = null;
@@ -118,6 +143,7 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
           return;
       }
     },
+    noticeSeek,
     restoreSound,
   };
 }

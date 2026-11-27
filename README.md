@@ -6,8 +6,8 @@
 
 Une extension Chrome qui lit les vidéos YouTube sans pub, dans un lecteur posé par-dessus celui de YouTube.
 
-[![Chrome](https://img.shields.io/badge/Chrome-extension-ffb020?style=for-the-badge)](#-installation)
-[![Linux](https://img.shields.io/badge/Linux-serveur%20local-15171d?style=for-the-badge)](#-installation)
+[![Télécharger](https://img.shields.io/github/v/release/qyrn/veski?label=t%C3%A9l%C3%A9charger&color=ffb020&style=for-the-badge)](../../releases/latest)
+[![Chrome sous Linux](https://img.shields.io/badge/Chrome-Linux-15171d?style=for-the-badge)](../../releases/latest)
 
 <br />
 
@@ -70,18 +70,18 @@ Sur un live, Veski lit le flux en direct de YouTube, et la qualité s'adapte tou
 
 ## 📥 Installation
 
-Pas encore de version toute prête à télécharger, Veski s'installe depuis les sources. Il te faut Linux avec systemd, Node 26, pnpm, et yt-dlp avec deno (yt-dlp en a besoin pour les signatures de YouTube). Sur Arch ou CachyOS : `sudo pacman -S yt-dlp deno`.
+Il te faut Linux avec systemd, Chrome, Node 23.6 ou plus récent, et yt-dlp avec deno (yt-dlp en a besoin pour les défis de YouTube). Sur Arch ou CachyOS : `sudo pacman -S nodejs yt-dlp deno`.
 
-1. Dans le dossier du projet, lance `pnpm install`, puis `pnpm build`.
-2. Lance `pnpm service:install` : le serveur démarre tout de suite et se relancera tout seul à chaque ouverture de session.
-3. Ouvre `chrome://extensions`, active le mode développeur, clique sur « Charger l'extension non empaquetée » et choisis le dossier `dist/chrome-mv3`. Ouvre une vidéo YouTube, c'est prêt.
+1. Télécharge `veski-x.x.x-linux.tar.gz` sur la [page des versions](../../releases/latest) et décompresse-le là où tu veux le garder, genre dans `~/Applications`.
+2. Dans le dossier décompressé, lance `scripts/install-service.sh` : le serveur démarre tout de suite et se relancera tout seul à chaque ouverture de session.
+3. Ouvre `chrome://extensions`, active le mode développeur, clique sur « Charger l'extension non empaquetée » et choisis le dossier `extension`. Ouvre une vidéo YouTube, c'est prêt !
 
 > [!NOTE]
-> Le serveur écoute seulement sur ta machine (`127.0.0.1:47811`). S'il est éteint, Veski s'efface et YouTube reprend la main, avec ses pubs.
+> Chrome accepte pas d'extension hors Chrome Web Store depuis un fichier, d'où le passage par le mode développeur. Et le serveur écoute seulement sur ta machine (`127.0.0.1:47811`) : s'il est éteint, Veski s'efface et YouTube reprend la main, avec ses pubs.
 
 ## 🔄 Les mises à jour
 
-Pas de mise à jour automatique. Après un changement dans le code, relance `pnpm build`, puis clique sur la flèche de rechargement de Veski dans `chrome://extensions` : le numéro de version change, comme ça tu sais que c'est pris.
+Pas de mise à jour automatique. Quand une nouvelle version sort, décompresse la nouvelle archive par-dessus l'ancienne, relance `scripts/install-service.sh`, puis clique sur la flèche de rechargement de Veski dans `chrome://extensions`. Le numéro de version change, comme ça tu sais que c'est pris.
 
 Le plus important, c'est yt-dlp : YouTube change souvent ses protections, et un yt-dlp pas à jour est la première cause de panne. Garde-le à jour avec le reste de ton système.
 
@@ -137,7 +137,11 @@ pnpm test             # tests unitaires (Vitest)
 pnpm typecheck
 pnpm lint
 pnpm check:youtube    # build puis vrai test sur youtube.com dans Chromium, serveur lancé requis
+pnpm service:install  # installe le serveur en service systemd depuis les sources
+pnpm release:pack     # construit l'archive de release dans dist/release
 ```
+
+Pour publier une version : monte le numéro dans `package.json`, lance `pnpm release:pack`, puis `gh release create vX.Y.Z dist/release/veski-X.Y.Z-linux.tar.gz`.
 
 L'icône vient de `assets/icon.svg`. Pour la régénérer : `rsvg-convert -w 128 -h 128 assets/icon.svg -o public/icon/128.png`, pareil pour 16, 32, 48 et 96.
 
@@ -154,4 +158,4 @@ L'icône vient de `assets/icon.svg`. Pour la régénérer : `rsvg-convert -w 128
 
 ## 📄 Licence
 
-Projet perso, pas de licence pour l'instant.
+[MIT](LICENSE)

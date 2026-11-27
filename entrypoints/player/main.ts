@@ -24,6 +24,7 @@ import {
 import { rememberVolume } from "../../lib/volume-memory.ts";
 import { type ControlBar, mountControlBar } from "./control-bar.ts";
 import { requireElement } from "./dom.ts";
+import { swapSourceBehindFrozenFrame } from "./frozen-frame.ts";
 import { mountSettingsMenu } from "./settings-menu.ts";
 import { mountSubtitles, type SubtitleControl } from "./subtitles.ts";
 
@@ -59,6 +60,7 @@ function describeOption(option: VideoStreamOption): string {
 
 const video = requireElement("video", HTMLVideoElement);
 const audio = requireElement("audio", HTMLAudioElement);
+const frozenFrame = requireElement("frozen-frame", HTMLCanvasElement);
 let currentVideoOption: VideoStreamOption | null = null;
 const LIVE_STARTING_BANDWIDTH = 8_000_000;
 const STATE_REPORT_INTERVAL_MS = 1000;
@@ -86,8 +88,10 @@ function playVideoOption(option: VideoStreamOption): void {
   const wasPlaying = currentVideoOption !== null && !video.paused;
   currentVideoOption = option;
   audio.pause();
-  video.src = `${SERVER_ORIGIN}${option.streamPath}`;
-  video.currentTime = resumeAt;
+  swapSourceBehindFrozenFrame(video, frozenFrame, () => {
+    video.src = `${SERVER_ORIGIN}${option.streamPath}`;
+    video.currentTime = resumeAt;
+  });
   if (wasPlaying) video.play().catch(() => undefined);
 }
 

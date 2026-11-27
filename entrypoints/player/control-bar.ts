@@ -65,6 +65,7 @@ export function mountControlBar(video: HTMLVideoElement, actions: ControlBarActi
   };
 
   const showTimes = (): void => {
+    if (video.readyState === HTMLMediaElement.HAVE_NOTHING) return;
     currentTime.textContent = formatTime(video.currentTime);
     duration.textContent = formatTime(video.duration);
     progress.refresh();

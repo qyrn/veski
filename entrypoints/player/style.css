@@ -42,6 +42,19 @@ video {
   object-fit: contain;
 }
 
+.frozen-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.frozen-frame[hidden] {
+  display: none;
+}
+
 .chrome {
   position: absolute;
   inset: auto 0 0 0;

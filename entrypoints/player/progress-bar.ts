@@ -1,8 +1,11 @@
 import { formatTime } from "../../lib/format-time.ts";
+import { chapterAt, storyboardFrameAt } from "../../lib/seek-preview.ts";
+import type { Chapter, Storyboard } from "../../lib/stream-catalog.ts";
 import { requireElement } from "./dom.ts";
 
 export interface ProgressBar {
   refresh(): void;
+  setSeekPreview(chapters: readonly Chapter[], storyboard: Storyboard | null): void;
 }
 
 function playableDuration(video: HTMLVideoElement): number {
@@ -30,6 +33,12 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
   const hover = requireElement("progress-hover", HTMLElement);
   const thumb = requireElement("progress-thumb", HTMLElement);
   const tooltip = requireElement("progress-tooltip", HTMLElement);
+  const preview = requireElement("progress-preview", HTMLElement);
+  const chapterLabel = requireElement("progress-chapter", HTMLElement);
+  const timeLabel = requireElement("progress-time", HTMLElement);
+  const chapterGaps = requireElement("progress-chapters", HTMLElement);
+  let chapters: readonly Chapter[] = [];
+  let storyboard: Storyboard | null = null;
   let scrubFraction: number | null = null;
 
   const fractionAt = (clientX: number): number => {
@@ -42,14 +51,45 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
     thumb.style.left = toPercent(fraction);
   };
 
+  const showPreviewAt = (seconds: number): void => {
+    const frame = storyboard === null ? null : storyboardFrameAt(storyboard, seconds);
+    preview.hidden = frame === null || storyboard === null;
+    if (frame === null || storyboard === null) return;
+    Object.assign(preview.style, {
+      width: `${storyboard.tileWidth}px`,
+      height: `${storyboard.tileHeight}px`,
+      backgroundImage: `url("${encodeURI(frame.sheetUrl)}")`,
+      backgroundPosition: `-${frame.offsetX}px -${frame.offsetY}px`,
+    });
+  };
+
   const showTooltip = (fraction: number): void => {
+    const seconds = fraction * playableDuration(video);
+    const chapter = chapterAt(chapters, seconds);
+    chapterLabel.hidden = chapter === null;
+    chapterLabel.textContent = chapter?.title ?? "";
+    timeLabel.textContent = formatTime(seconds);
+    showPreviewAt(seconds);
+    tooltip.hidden = false;
     const bounds = bar.getBoundingClientRect();
     const halfWidth = tooltip.offsetWidth / 2;
     const left = Math.min(Math.max(fraction * bounds.width, halfWidth), bounds.width - halfWidth);
-    tooltip.textContent = formatTime(fraction * playableDuration(video));
     tooltip.style.left = `${left}px`;
-    tooltip.hidden = false;
     hover.style.width = toPercent(fraction);
+  };
+
+  const drawChapterGaps = (): void => {
+    const duration = playableDuration(video);
+    chapterGaps.replaceChildren(
+      ...chapters
+        .filter((chapter) => chapter.start > 0 && duration > 0)
+        .map((chapter) => {
+          const gap = document.createElement("div");
+          gap.className = "progress-chapter-gap";
+          gap.style.left = toPercent(chapter.start / duration);
+          return gap;
+        }),
+    );
   };
 
   const refresh = (): void => {
@@ -97,5 +137,14 @@ export function mountProgressBar(video: HTMLVideoElement): ProgressBar {
     if (scrubFraction === null) tooltip.hidden = true;
   });
 
-  return { refresh };
+  video.addEventListener("durationchange", drawChapterGaps);
+
+  return {
+    refresh,
+    setSeekPreview(nextChapters, nextStoryboard) {
+      chapters = nextChapters;
+      storyboard = nextStoryboard;
+      drawChapterGaps();
+    },
+  };
 }

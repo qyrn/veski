@@ -1,4 +1,6 @@
+import type { Chapter, Storyboard } from "../lib/stream-catalog.ts";
 import { isJsonObject, type JsonObject, readNumber, readString } from "./json-reading.ts";
+import { parseChapters, parseLargestStoryboard } from "./youtube-extras.ts";
 import { parseSubtitleTracks, type UpstreamSubtitle } from "./youtube-subtitles.ts";
 
 export interface UpstreamFormat {
@@ -26,6 +28,8 @@ export interface ParsedVideoInfo {
   videoFormats: UpstreamVideoFormat[];
   audioFormat: UpstreamFormat;
   subtitles: UpstreamSubtitle[];
+  chapters: Chapter[];
+  storyboard: Storyboard | null;
 }
 
 export interface ParsedLiveInfo {
@@ -174,5 +178,7 @@ export function parseVideoInfo(rawInfo: unknown): ParsedVideoInfo | ParsedLiveIn
     videoFormats,
     audioFormat,
     subtitles: parseSubtitleTracks(rawInfo),
+    chapters: parseChapters(rawInfo),
+    storyboard: parseLargestStoryboard(rawInfo.formats),
   };
 }

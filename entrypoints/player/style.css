@@ -241,13 +241,55 @@ video::cue {
 .progress-tooltip {
   position: absolute;
   bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.progress-tooltip[hidden],
+.progress-preview[hidden],
+.progress-chapter[hidden] {
+  display: none;
+}
+
+.progress-preview {
+  border: 2px solid var(--veski-text);
+  border-radius: 8px;
+  background-color: #000;
+  background-repeat: no-repeat;
+}
+
+.progress-chapter,
+.progress-time {
+  max-width: 260px;
   padding: 3px 8px;
   border-radius: 4px;
   background: rgba(28, 28, 28, 0.9);
   font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.progress-time {
   font-variant-numeric: tabular-nums;
-  transform: translateX(-50%);
-  pointer-events: none;
+}
+
+.progress-chapters {
+  position: absolute;
+  inset: 0;
+}
+
+.progress-chapter-gap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #000;
 }
 
 .settings-menu {

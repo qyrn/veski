@@ -22,6 +22,20 @@ export interface SubtitleOption {
   kind: SubtitleKind;
 }
 
+export interface Chapter {
+  start: number;
+  title: string;
+}
+
+export interface Storyboard {
+  tileWidth: number;
+  tileHeight: number;
+  rows: number;
+  columns: number;
+  framesPerSecond: number;
+  sheetUrls: string[];
+}
+
 export interface LiveCatalog {
   kind: "live";
   title: string;
@@ -36,6 +50,8 @@ export interface StreamCatalog {
   videoOptions: VideoStreamOption[];
   audio: AudioStreamOption;
   subtitles: SubtitleOption[];
+  chapters: Chapter[];
+  storyboard: Storyboard | null;
 }
 
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;

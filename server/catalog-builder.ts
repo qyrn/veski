@@ -41,5 +41,7 @@ export function buildStreamCatalog(
       languageCode: subtitle.languageCode,
       kind: subtitle.kind,
     })),
+    chapters: info.chapters,
+    storyboard: info.storyboard,
   };
 }

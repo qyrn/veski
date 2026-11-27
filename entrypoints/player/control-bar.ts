@@ -1,9 +1,10 @@
 import { formatTime } from "../../lib/format-time.ts";
 import { requireElement, setIcon } from "./dom.ts";
-import { mountProgressBar } from "./progress-bar.ts";
+import { mountProgressBar, type ProgressBar } from "./progress-bar.ts";
 import { isSettingsMenuOpen } from "./settings-menu.ts";
 
 export interface ControlBar {
+  setSeekPreview: ProgressBar["setSeekPreview"];
   togglePlayback(): void;
   toggleFullscreen(): void;
   flashBezel(): void;
@@ -155,5 +156,10 @@ export function mountControlBar(video: HTMLVideoElement, actions: ControlBarActi
   showTimes();
   wakeControls();
 
-  return { togglePlayback, toggleFullscreen, flashBezel };
+  return {
+    togglePlayback,
+    toggleFullscreen,
+    flashBezel,
+    setSeekPreview: progress.setSeekPreview,
+  };
 }

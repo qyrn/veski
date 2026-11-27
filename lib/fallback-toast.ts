@@ -34,7 +34,7 @@ const TOAST_STYLE = `
     position: fixed;
     left: 24px;
     bottom: 24px;
-    z-index: 2100;
+    z-index: 2147483000;
     max-width: 440px;
     padding: 14px 16px;
     border-radius: 8px;

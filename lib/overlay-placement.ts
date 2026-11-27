@@ -1,4 +1,5 @@
 const PLACEMENT_CHECK_INTERVAL_MS = 250;
+const MIN_Z_INDEX = 2000;
 
 interface Placement {
   top: number;
@@ -6,6 +7,7 @@ interface Placement {
   width: number;
   height: number;
   radius: string;
+  zIndex: number;
 }
 
 function samePlacement(first: Placement | null, second: Placement | null): boolean {
@@ -16,8 +18,18 @@ function samePlacement(first: Placement | null, second: Placement | null): boole
     first.left === second.left &&
     first.width === second.width &&
     first.height === second.height &&
-    first.radius === second.radius
+    first.radius === second.radius &&
+    first.zIndex === second.zIndex
   );
+}
+
+function zIndexAbove(target: HTMLElement): number {
+  let highest = MIN_Z_INDEX - 1;
+  for (let node: HTMLElement | null = target; node !== null; node = node.parentElement) {
+    const zIndex = Number.parseInt(getComputedStyle(node).zIndex, 10);
+    if (Number.isFinite(zIndex)) highest = Math.max(highest, zIndex);
+  }
+  return highest + 1;
 }
 
 function measure(target: HTMLElement | null): Placement | null {
@@ -31,6 +43,7 @@ function measure(target: HTMLElement | null): Placement | null {
     width: Math.round(bounds.width),
     height: Math.round(bounds.height),
     radius: getComputedStyle(roundedContainer).borderRadius,
+    zIndex: zIndexAbove(target),
   };
 }
 
@@ -63,6 +76,7 @@ export function pinFrameOver(
       width: `${placement.width}px`,
       height: `${placement.height}px`,
       borderRadius: placement.radius,
+      zIndex: String(placement.zIndex),
     });
   };
 

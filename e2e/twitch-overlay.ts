@@ -82,6 +82,7 @@ async function checkLivePlayback(page: Page, channel: string): Promise<void> {
   await page.waitForSelector(OVERLAY_SELECTOR, { state: "attached", timeout: 30_000 });
   const state = await waitForLive(page, channel);
   expectThat(state.overlayCount === 1, `one overlay on ${channel}`);
+  expectThat(await overlayIsOnTop(page), "the overlay is visible above Twitch's player");
   expectThat(state.videoHeight >= 720, `live plays in HD (${state.videoHeight}p)`);
   expectThat(state.twitchPaused && state.twitchMuted, "Twitch's own player is paused and muted");
   const twitchClass = await playerFrame(page).evaluate(
@@ -97,6 +98,18 @@ async function checkKeys(page: Page): Promise<void> {
   expectThat(!(await readState(page)).paused, "k resumes the live");
 }
 
+async function overlayIsOnTop(page: Page): Promise<boolean> {
+  return page.evaluate((selector) => {
+    const frame = document.querySelector(selector);
+    if (frame === null) return false;
+    const bounds = frame.getBoundingClientRect();
+    return (
+      document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2) ===
+      frame
+    );
+  }, OVERLAY_SELECTOR);
+}
+
 async function checkTheaterMode(page: Page): Promise<void> {
   const before = (await readState(page)).playerWidth;
   await playerFrame(page).locator("#theater-button").dispatchEvent("click");
@@ -107,6 +120,7 @@ async function checkTheaterMode(page: Page): Promise<void> {
   );
   const state = await readState(page);
   expectThat(state.overlayCount === 1 && !state.paused, "theater mode keeps the live playing");
+  expectThat(await overlayIsOnTop(page), "the overlay stays on top in theater mode");
   await playerFrame(page).locator("#theater-button").dispatchEvent("click");
 }
 

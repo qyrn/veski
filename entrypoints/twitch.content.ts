@@ -30,7 +30,6 @@ const OVERLAY_STYLE = [
   "margin:0",
   "border:0",
   "overflow:hidden",
-  "z-index:2000",
   "background:#000",
 ].join(";");
 

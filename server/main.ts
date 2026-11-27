@@ -26,6 +26,10 @@ async function handleResolve(
   url: URL,
 ): Promise<void> {
   if (!isRequestFromExtension(request)) {
+    const { origin, "sec-fetch-site": fetchSite } = request.headers;
+    console.warn(
+      `resolve refused: origin=${origin ?? "none"} sec-fetch-site=${fetchSite ?? "none"}`,
+    );
     sendJson(response, 403, { error: "forbidden origin" });
     return;
   }

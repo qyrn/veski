@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Lit les vidéos YouTube sans pub en remplaçant le lecteur par le flux de yt-dlp",
+  "license": "MIT",
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
@@ -14,7 +15,8 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "check:youtube": "pnpm build && node e2e/youtube-overlay.ts",
-    "service:install": "scripts/install-service.sh"
+    "service:install": "scripts/install-service.sh",
+    "release:pack": "scripts/package-release.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

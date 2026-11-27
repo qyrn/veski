@@ -11,6 +11,16 @@ export const FORWARDED_PLAYER_KEYS = [
   "ArrowRight",
   "m",
   "c",
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
 ] as const;
 
 export type ForwardedPlayerKey = (typeof FORWARDED_PLAYER_KEYS)[number];

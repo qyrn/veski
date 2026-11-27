@@ -6,8 +6,9 @@ import {
   YOUTUBE_ORIGIN,
 } from "../../lib/overlay-messages.ts";
 import { type FailureKind, isFailureKind } from "../../lib/playback-failure.ts";
-import { applyPlayerKey } from "../../lib/player-keys.ts";
-import { type QualityLevel, qualityLevels } from "../../lib/quality-levels.ts";
+import { applyPlayerKey, changeVolume } from "../../lib/player-keys.ts";
+import { pickPreferredLevel, type QualityLevel, qualityLevels } from "../../lib/quality-levels.ts";
+import { readPreferredQuality, savePreferredQuality } from "../../lib/quality-memory.ts";
 import { SERVER_ORIGIN } from "../../lib/server-address.ts";
 import {
   isYoutubeVideoId,
@@ -90,10 +91,14 @@ function playVideoOption(option: VideoStreamOption): void {
   if (wasPlaying) video.play().catch(() => undefined);
 }
 
-function mountSettings(levels: QualityLevel[], subtitleControl: SubtitleControl): void {
+function mountSettings(
+  levels: QualityLevel[],
+  initialLevel: QualityLevel | null,
+  subtitleControl: SubtitleControl,
+): void {
   const autoLevel = levels[0];
   if (autoLevel === undefined) return;
-  let selectedLevel: QualityLevel | null = null;
+  let selectedLevel = initialLevel;
   mountSettingsMenu(
     video,
     {
@@ -102,6 +107,7 @@ function mountSettings(levels: QualityLevel[], subtitleControl: SubtitleControl)
       selectedLevel: () => selectedLevel,
       select(level) {
         selectedLevel = level;
+        savePreferredQuality(level?.label ?? null);
         const option = (level ?? autoLevel).option;
         if (option !== currentVideoOption) playVideoOption(option);
       },
@@ -146,10 +152,13 @@ async function startPlayback(): Promise<void> {
   syncAudioToVideo(video, audio);
   rememberVolume(video);
   subtitles = mountSubtitles(video, catalog.subtitles);
-  mountSettings(qualityLevels(rankedOptions), subtitles);
+  controls.setSeekPreview(catalog.chapters, catalog.storyboard);
+  const levels = qualityLevels(rankedOptions);
+  const preferredLevel = pickPreferredLevel(levels, readPreferredQuality());
+  mountSettings(levels, preferredLevel, subtitles);
   audio.src = `${SERVER_ORIGIN}${catalog.audio.streamPath}`;
   video.currentTime = Number(parameters.get("t") ?? "0") || 0;
-  playVideoOption(bestOption);
+  playVideoOption(preferredLevel?.option ?? bestOption);
   video.play().catch(() => undefined);
 }
 
@@ -198,6 +207,8 @@ function listenToOwnKeys(): void {
         controls.toggleFullscreen();
       } else if (event.key === "t") {
         notifyPage({ type: "veski:theater" });
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        changeVolume(video, event.key === "ArrowUp" ? 1 : -1);
       } else if (isForwardedPlayerKey(event.key)) {
         handlePlayerKey(event.key);
       } else {

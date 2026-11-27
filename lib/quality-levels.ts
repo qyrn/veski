@@ -32,3 +32,18 @@ export function qualityLevels(rankedOptions: readonly VideoStreamOption[]): Qual
   }
   return [...levelsByLabel.values()];
 }
+
+function shortSideOf(label: string): number {
+  return Number.parseInt(label, 10);
+}
+
+export function pickPreferredLevel(
+  levels: readonly QualityLevel[],
+  preferredLabel: string | null,
+): QualityLevel | null {
+  if (preferredLabel === null) return null;
+  const exact = levels.find((level) => level.label === preferredLabel);
+  if (exact !== undefined) return exact;
+  const ceiling = shortSideOf(preferredLabel);
+  return levels.find((level) => shortSideOf(level.label) <= ceiling) ?? levels.at(-1) ?? null;
+}

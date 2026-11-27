@@ -108,6 +108,7 @@ async function startPlayback(): Promise<void> {
   const parameters = new URLSearchParams(location.search);
   const videoId = parameters.get("v") ?? "";
   if (!isYoutubeVideoId(videoId)) throw new Error("invalid video id");
+  video.poster = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   const catalog = await fetchCatalog(videoId);
   if (catalog.thumbnailUrl !== null) video.poster = catalog.thumbnailUrl;
   document.title = catalog.title;

@@ -4,7 +4,8 @@ import { SERVER_ORIGIN } from "../lib/server-address.ts";
 
 const EXTENSION_PATH = resolve(import.meta.dirname, "../dist/chrome-mv3");
 const FIRST_VIDEO_URL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
-const SETTLE_MS = 7000;
+const PLAYBACK_TIMEOUT_MS = 25_000;
+const PLAYBACK_POLL_MS = 500;
 const MAX_AUDIO_DRIFT_SECONDS = 0.15;
 
 interface OverlayState {
@@ -34,9 +35,19 @@ async function readOverlayState(page: Page): Promise<OverlayState> {
   });
   const youtubeState = await page.evaluate(() => ({
     youtubePaused: document.querySelector<HTMLVideoElement>("#movie_player video")?.paused ?? true,
-    overlayCount: document.querySelectorAll("#movie_player iframe").length,
+    overlayCount: document.querySelectorAll('iframe[src*="/player.html"]').length,
   }));
   return { ...player, ...youtubeState };
+}
+
+async function waitForPlayback(page: Page, videoId: string): Promise<void> {
+  const deadline = Date.now() + PLAYBACK_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const state = await readOverlayState(page).catch(() => null);
+    const playing = state !== null && state.videoHeight > 0 && state.currentTime > 2;
+    if (playing && state.videoId === videoId) return;
+    await page.waitForTimeout(PLAYBACK_POLL_MS);
+  }
 }
 
 function expectThat(condition: boolean, description: string): void {
@@ -62,8 +73,8 @@ async function runChecks(context: BrowserContext): Promise<void> {
   await context.addCookies([{ name: "SOCS", value: "CAI", domain: ".youtube.com", path: "/" }]);
   const page = await context.newPage();
   await page.goto(FIRST_VIDEO_URL);
-  await page.waitForSelector("#movie_player iframe", { state: "attached" });
-  await page.waitForTimeout(SETTLE_MS);
+  await page.waitForSelector('iframe[src*="/player.html"]', { state: "attached" });
+  await waitForPlayback(page, "aqz-KE-bpKQ");
   const beforeSeek = await expectPlayingOverlay(page, "aqz-KE-bpKQ");
 
   await page.locator("body").press("l");
@@ -76,13 +87,31 @@ async function runChecks(context: BrowserContext): Promise<void> {
   expectThat((await readOverlayState(page)).paused, "the k key pauses");
   await page.locator("body").press("k");
 
+  let playerLoads = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame.url().includes("/player.html")) playerLoads += 1;
+  });
+  await page.locator("body").press("t");
+  await page.waitForTimeout(1500);
+  const theaterGeometry = await page.evaluate(() => {
+    const frame = document.querySelector('iframe[src*="/player.html"]')?.getBoundingClientRect();
+    const player = document.getElementById("movie_player")?.getBoundingClientRect();
+    return { frameWidth: frame?.width, playerWidth: player?.width };
+  });
+  expectThat(playerLoads === 0, "theater mode keeps the player loaded");
+  expectThat(
+    theaterGeometry.frameWidth === theaterGeometry.playerWidth,
+    `overlay follows the theater player (${theaterGeometry.frameWidth}px)`,
+  );
+  await page.locator("body").press("t");
+
   const nextVideoLink = page.locator("#secondary a[href^='/watch?v=']").first();
   const nextVideoId = new URL(
     (await nextVideoLink.getAttribute("href")) ?? "",
     FIRST_VIDEO_URL,
   ).searchParams.get("v");
   await nextVideoLink.click();
-  await page.waitForTimeout(SETTLE_MS);
+  await waitForPlayback(page, nextVideoId ?? "");
   await expectPlayingOverlay(page, nextVideoId ?? "");
 }
 

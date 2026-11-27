@@ -7,6 +7,7 @@ import {
 } from "../../lib/overlay-messages.ts";
 import { type FailureKind, isFailureKind } from "../../lib/playback-failure.ts";
 import { applyPlayerKey, changeVolume } from "../../lib/player-keys.ts";
+import { keepPositionSaved, readSavedPosition } from "../../lib/position-memory.ts";
 import { pickPreferredLevel, type QualityLevel, qualityLevels } from "../../lib/quality-levels.ts";
 import { readPreferredQuality, savePreferredQuality } from "../../lib/quality-memory.ts";
 import { decideRelayedSkip, type RelayedSkip } from "../../lib/relayed-skip.ts";
@@ -164,7 +165,10 @@ async function startPlayback(): Promise<void> {
   const preferredLevel = pickPreferredLevel(levels, readPreferredQuality());
   mountSettings(levels, preferredLevel, subtitles);
   audio.src = `${SERVER_ORIGIN}${catalog.audio.streamPath}`;
-  video.currentTime = Number(parameters.get("t") ?? "0") || 0;
+  const requestedStart = Number(parameters.get("t") ?? "0") || 0;
+  video.currentTime =
+    requestedStart > 0 ? requestedStart : (readSavedPosition(localStorage, videoId) ?? 0);
+  keepPositionSaved(videoId, video, leadingMediaElement);
   playVideoOption(preferredLevel?.option ?? bestOption);
   video.play().catch(() => undefined);
 }

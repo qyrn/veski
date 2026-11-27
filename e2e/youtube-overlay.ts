@@ -168,6 +168,24 @@ async function checkQualityAndSpeed(page: Page): Promise<void> {
   await pickSetting(page, /^Vitesse/, /^Normale$/);
 }
 
+async function checkResumeAfterReload(page: Page): Promise<void> {
+  await playerFrame(page).evaluate(() => {
+    const video = document.querySelector("video");
+    if (video === null) throw new Error("player video missing");
+    video.currentTime = 200;
+  });
+  await page.waitForTimeout(1500);
+  await pressKey(page, "k");
+  const pausedAt = (await readOverlayState(page)).currentTime;
+  await page.reload();
+  await waitForPlayback(page, BIG_BUCK_BUNNY);
+  const resumed = await readOverlayState(page);
+  expectThat(
+    resumed.currentTime >= pausedAt && resumed.currentTime - pausedAt < 5,
+    `a reload resumes where the video was paused (${pausedAt.toFixed(1)}s -> ${resumed.currentTime.toFixed(1)}s)`,
+  );
+}
+
 async function checkTheaterMode(page: Page): Promise<void> {
   let playerLoads = 0;
   const countLoads = (frame: { url(): string }): void => {
@@ -281,6 +299,7 @@ try {
   await checkSponsorBlockBar(page);
   await checkQualityAndSpeed(page);
   await checkFarSeek(page);
+  await checkResumeAfterReload(page);
   await checkTheaterMode(page);
   await checkNextVideo(page);
   await checkSubtitles(page);

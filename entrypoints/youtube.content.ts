@@ -3,6 +3,7 @@ import {
   isPlayerToPageMessage,
   type PageToPlayerMessage,
 } from "../lib/overlay-messages.ts";
+import { pinFrameOver } from "../lib/overlay-placement.ts";
 import {
   findMoviePlayer,
   goToNextVideo,
@@ -22,16 +23,12 @@ interface ActiveOverlay {
   mountAbort: AbortController;
 }
 
-const FRAME_WATCHDOG_INTERVAL_MS = 500;
-const MAX_FRAME_REATTACHMENTS = 5;
-
 const OVERLAY_STYLE = [
   "position:absolute",
-  "inset:0",
-  "width:100%",
-  "height:100%",
+  "margin:0",
   "border:0",
-  "z-index:2147483647",
+  "overflow:hidden",
+  "z-index:2000",
   "background:#000",
 ].join(";");
 
@@ -55,26 +52,14 @@ export default defineContentScript({
     };
 
     const mountOverlay = async (videoId: string, overlay: ActiveOverlay): Promise<void> => {
-      const moviePlayer = await waitForMoviePlayer(overlay.mountAbort.signal);
+      await waitForMoviePlayer(overlay.mountAbort.signal);
       const frameUrl = new URL(playerUrl);
       frameUrl.searchParams.set("v", videoId);
       frameUrl.searchParams.set("t", String(startSeconds(new URL(location.href))));
       overlay.frame.src = frameUrl.href;
-      moviePlayer.append(overlay.frame);
+      pinFrameOver(overlay.frame, findMoviePlayer, overlay.mountAbort.signal);
+      document.body.append(overlay.frame);
       pauseYoutubeMainVideo();
-      keepFrameAttached(overlay);
-    };
-
-    const keepFrameAttached = (overlay: ActiveOverlay): void => {
-      let reattachmentsLeft = MAX_FRAME_REATTACHMENTS;
-      const watchdog = window.setInterval(() => {
-        if (overlay.frame.isConnected) return;
-        const moviePlayer = findMoviePlayer();
-        if (moviePlayer === null || reattachmentsLeft === 0) return;
-        reattachmentsLeft -= 1;
-        moviePlayer.append(overlay.frame);
-      }, FRAME_WATCHDOG_INTERVAL_MS);
-      overlay.mountAbort.signal.addEventListener("abort", () => window.clearInterval(watchdog));
     };
 
     const syncOverlayWithUrl = (): void => {

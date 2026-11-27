@@ -16,10 +16,17 @@ function readBlobSource(blobUrl: string): string | null {
 function patchedWorkerUrl(scriptUrl: string | URL, options?: WorkerOptions): string | URL {
   const patchUrl = document.documentElement.dataset[WORKER_PATCH_URL_KEY];
   const scriptHref = String(scriptUrl);
-  if (patchUrl === undefined || !patchUrl.startsWith("chrome-extension://")) return scriptUrl;
-  if (!scriptHref.startsWith("blob:") || options?.type === "module") return scriptUrl;
+  if (!scriptHref.startsWith("blob:")) return scriptUrl;
   const source = readBlobSource(scriptHref);
   if (source === null || !source.includes(TWITCH_PLAYER_WORKER_MARKER)) return scriptUrl;
+  if (patchUrl === undefined || !patchUrl.startsWith("chrome-extension://")) {
+    console.warn("[veski] Twitch player started before the patch address was ready");
+    return scriptUrl;
+  }
+  if (options?.type === "module") {
+    console.warn("[veski] Twitch player runs as a module worker, left untouched");
+    return scriptUrl;
+  }
   const patchedSource = `try { importScripts(${JSON.stringify(patchUrl)}); } catch (error) { console.warn("[veski] patch not loaded", error); }\n${source}`;
   return URL.createObjectURL(new Blob([patchedSource], { type: "text/javascript" }));
 }

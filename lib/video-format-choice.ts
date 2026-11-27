@@ -21,10 +21,10 @@ function byPixelsThenFrameRate(first: VideoStreamOption, second: VideoStreamOpti
   );
 }
 
-export async function chooseBestVideoOption(
+export async function rankPlayableVideoOptions(
   options: readonly VideoStreamOption[],
   probe: DecodingProbe,
-): Promise<VideoStreamOption | null> {
+): Promise<VideoStreamOption[]> {
   const verdicts = await Promise.all(
     options.map(async (option) => ({ option, verdict: await probe(option) })),
   );
@@ -35,7 +35,7 @@ export async function chooseBestVideoOption(
       Number(second.verdict.powerEfficient) - Number(first.verdict.powerEfficient) ||
       codecRank(first.option.codec) - codecRank(second.option.codec),
   );
-  return playable[0]?.option ?? null;
+  return playable.map(({ option }) => option);
 }
 
 const UNAMBIGUOUS_CODEC_STRINGS: Readonly<Record<string, string>> = { vp9: "vp09.00.51.08" };

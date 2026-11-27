@@ -4,11 +4,14 @@ import {
   type PageToPlayerMessage,
 } from "../lib/overlay-messages.ts";
 import {
+  findMoviePlayer,
+  goToNextVideo,
   goToNextVideoIfYoutubeWould,
   isEditableTarget,
   isYoutubeMainVideo,
   pauseYoutubeMainVideo,
   resumeYoutubeMainVideo,
+  toggleTheaterMode,
   waitForMoviePlayer,
 } from "../lib/youtube-page.ts";
 import { startSeconds, watchedVideoId } from "../lib/youtube-url.ts";
@@ -18,6 +21,9 @@ interface ActiveOverlay {
   frame: HTMLIFrameElement;
   mountAbort: AbortController;
 }
+
+const FRAME_WATCHDOG_INTERVAL_MS = 500;
+const MAX_FRAME_REATTACHMENTS = 5;
 
 const OVERLAY_STYLE = [
   "position:absolute",
@@ -56,6 +62,19 @@ export default defineContentScript({
       overlay.frame.src = frameUrl.href;
       moviePlayer.append(overlay.frame);
       pauseYoutubeMainVideo();
+      keepFrameAttached(overlay);
+    };
+
+    const keepFrameAttached = (overlay: ActiveOverlay): void => {
+      let reattachmentsLeft = MAX_FRAME_REATTACHMENTS;
+      const watchdog = window.setInterval(() => {
+        if (overlay.frame.isConnected) return;
+        const moviePlayer = findMoviePlayer();
+        if (moviePlayer === null || reattachmentsLeft === 0) return;
+        reattachmentsLeft -= 1;
+        moviePlayer.append(overlay.frame);
+      }, FRAME_WATCHDOG_INTERVAL_MS);
+      overlay.mountAbort.signal.addEventListener("abort", () => window.clearInterval(watchdog));
     };
 
     const syncOverlayWithUrl = (): void => {
@@ -89,8 +108,21 @@ export default defineContentScript({
     window.addEventListener("message", (event) => {
       if (activeOverlay === null || event.source !== activeOverlay.frame.contentWindow) return;
       if (event.origin !== extensionOrigin || !isPlayerToPageMessage(event.data)) return;
-      if (event.data.type === "veski:failed") leaveVideoToYoutube();
-      else goToNextVideoIfYoutubeWould();
+      switch (event.data.type) {
+        case "veski:failed":
+          console.warn(`veski handed the video back to YouTube: ${event.data.reason}`);
+          leaveVideoToYoutube();
+          return;
+        case "veski:ended":
+          goToNextVideoIfYoutubeWould();
+          return;
+        case "veski:next":
+          goToNextVideo();
+          return;
+        case "veski:theater":
+          toggleTheaterMode();
+          return;
+      }
     });
 
     window.addEventListener(

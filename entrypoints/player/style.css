@@ -1,3 +1,16 @@
+:root {
+  --veski-amber: #ffb020;
+  --veski-text: #ffffff;
+  --veski-text-muted: rgba(255, 255, 255, 0.7);
+  --veski-track: rgba(255, 255, 255, 0.2);
+  --veski-buffered: rgba(255, 255, 255, 0.4);
+  --veski-menu: rgba(28, 28, 28, 0.92);
+  --veski-bar-height: 48px;
+  --veski-edge: 12px;
+  font-family: "Roboto", "Noto Sans", system-ui, sans-serif;
+  color: var(--veski-text);
+}
+
 html,
 body {
   margin: 0;
@@ -6,10 +19,360 @@ body {
   overflow: hidden;
 }
 
+.icon-sprite {
+  display: none;
+}
+
+.player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  user-select: none;
+}
+
+.player.is-idle {
+  cursor: none;
+}
+
 video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: #000;
+}
+
+.chrome {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0 var(--veski-edge);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.32) 60%, transparent);
+  padding-top: 72px;
+  transition: opacity 0.25s ease;
+}
+
+.player.is-idle .chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--veski-bar-height);
+}
+
+.controls-side {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.92;
+}
+
+.control:hover {
+  opacity: 1;
+}
+
+.control svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.volume-slider {
+  width: 0;
+  margin: 0;
+  opacity: 0;
+  accent-color: var(--veski-text);
+  transition:
+    width 0.2s ease,
+    opacity 0.2s ease;
+  cursor: pointer;
+}
+
+.volume:hover .volume-slider,
+.volume:focus-within .volume-slider {
+  width: 64px;
+  margin-right: 8px;
+  opacity: 1;
+}
+
+.time {
+  padding-left: 6px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.time-separator {
+  color: var(--veski-text-muted);
+}
+
+.progress {
+  position: relative;
+  height: 16px;
+  margin-bottom: 2px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.progress-track {
+  position: absolute;
+  inset: auto 0 6px 0;
+  height: 3px;
+  background: var(--veski-track);
+  transition: height 0.1s ease;
+}
+
+.progress:hover .progress-track,
+.progress.is-scrubbing .progress-track {
+  height: 5px;
+}
+
+.progress-buffered,
+.progress-hover,
+.progress-played {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+}
+
+.progress-buffered {
+  background: var(--veski-buffered);
+}
+
+.progress-hover {
+  background: rgba(255, 255, 255, 0.3);
+  display: none;
+}
+
+.progress:hover .progress-hover {
+  display: block;
+}
+
+.progress-played {
+  background: var(--veski-amber);
+}
+
+.progress-thumb {
+  position: absolute;
+  bottom: 1.5px;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border-radius: 50%;
+  background: var(--veski-amber);
+  transform: scale(0);
+  transition: transform 0.1s ease;
+}
+
+.progress:hover .progress-thumb,
+.progress.is-scrubbing .progress-thumb,
+.progress:focus-visible .progress-thumb {
+  transform: scale(1);
+}
+
+.progress-tooltip {
+  position: absolute;
+  bottom: 22px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(28, 28, 28, 0.9);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.settings-menu {
+  position: absolute;
+  right: var(--veski-edge);
+  bottom: calc(var(--veski-bar-height) + 24px);
+  min-width: 260px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding: 8px 0;
+  border-radius: 12px;
+  background: var(--veski-menu);
+  font-size: 14px;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-row:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.menu-row svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: currentColor;
+}
+
+.menu-row-label {
+  flex: 1;
+}
+
+.menu-row-value {
+  color: var(--veski-text-muted);
+}
+
+.menu-row-detail {
+  margin-left: 6px;
+  color: var(--veski-text-muted);
+  font-size: 12px;
+}
+
+.menu-header {
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  font-weight: 500;
+}
+
+.menu-check {
+  visibility: hidden;
+}
+
+.menu-row[aria-checked="true"] .menu-check {
+  visibility: visible;
+}
+
+.spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 4px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--veski-text);
+  border-radius: 50%;
+  animation: veski-spin 0.9s linear infinite;
+  pointer-events: none;
+}
+
+.bezel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bezel svg {
+  width: 36px;
+  height: 36px;
+  fill: var(--veski-text);
+}
+
+.bezel.is-flashing {
+  animation: veski-bezel 0.5s ease-out;
+}
+
+.control:focus-visible,
+.progress:focus-visible,
+.volume .volume-slider:focus-visible,
+.menu-row:focus-visible {
+  outline: 2px solid var(--veski-amber);
+  outline-offset: -4px;
+  border-radius: 6px;
+}
+
+.control-settings svg {
+  transition: transform 0.2s ease;
+}
+
+.control-settings[aria-expanded="true"] svg {
+  transform: rotate(30deg);
+}
+
+@keyframes veski-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes veski-bezel {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@media (max-width: 480px) {
+  .control {
+    width: 40px;
+  }
+
+  #next-button,
+  #theater-button {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome,
+  .volume-slider,
+  .progress-track,
+  .progress-thumb,
+  .control-settings svg {
+    transition: none;
+  }
+
+  .bezel.is-flashing {
+    animation: none;
+  }
+
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+:fullscreen #theater-button {
+  display: none;
 }

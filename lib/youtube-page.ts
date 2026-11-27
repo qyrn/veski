@@ -1,6 +1,6 @@
 const MOVIE_PLAYER_ID = "movie_player";
 
-function findMoviePlayer(): HTMLElement | null {
+export function findMoviePlayer(): HTMLElement | null {
   return document.getElementById(MOVIE_PLAYER_ID);
 }
 
@@ -40,12 +40,19 @@ export function resumeYoutubeMainVideo(): void {
     .catch(() => undefined);
 }
 
+export function goToNextVideo(): void {
+  document.querySelector<HTMLElement>(".ytp-next-button")?.click();
+}
+
 export function goToNextVideoIfYoutubeWould(): void {
   const autoplayEnabled =
     document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]') !== null;
   const inPlaylist = new URL(location.href).searchParams.has("list");
-  if (!autoplayEnabled && !inPlaylist) return;
-  document.querySelector<HTMLElement>(".ytp-next-button")?.click();
+  if (autoplayEnabled || inPlaylist) goToNextVideo();
+}
+
+export function toggleTheaterMode(): void {
+  document.querySelector<HTMLElement>(".ytp-size-button")?.click();
 }
 
 export function isEditableTarget(target: EventTarget | null): boolean {

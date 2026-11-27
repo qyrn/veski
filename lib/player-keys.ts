@@ -8,13 +8,10 @@ function seekBy(video: HTMLVideoElement, offsetSeconds: number): void {
   video.currentTime = Math.min(Math.max(video.currentTime + offsetSeconds, 0), duration);
 }
 
-export function applyPlayerKey(video: HTMLVideoElement, key: ForwardedPlayerKey): void {
+export type SeekOrVolumeKey = Exclude<ForwardedPlayerKey, "k" | " ">;
+
+export function applyPlayerKey(video: HTMLVideoElement, key: SeekOrVolumeKey): void {
   switch (key) {
-    case "k":
-    case " ":
-      if (video.paused) video.play().catch(() => undefined);
-      else video.pause();
-      return;
     case "j":
       seekBy(video, -LONG_SEEK_SECONDS);
       return;

@@ -8,7 +8,11 @@ export type PageToPlayerMessage =
   | { type: "veski:key"; key: ForwardedPlayerKey }
   | { type: "veski:seek"; seconds: number };
 
-export type PlayerToPageMessage = { type: "veski:ended" } | { type: "veski:failed" };
+export type PlayerToPageMessage =
+  | { type: "veski:ended" }
+  | { type: "veski:next" }
+  | { type: "veski:theater" }
+  | { type: "veski:failed"; reason: string };
 
 export function isForwardedPlayerKey(key: string): key is ForwardedPlayerKey {
   return FORWARDED_PLAYER_KEYS.some((forwardedKey) => forwardedKey === key);
@@ -35,5 +39,6 @@ export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessag
 
 export function isPlayerToPageMessage(data: unknown): data is PlayerToPageMessage {
   const type = readField(data, "type");
-  return type === "veski:ended" || type === "veski:failed";
+  if (type === "veski:failed") return typeof readField(data, "reason") === "string";
+  return type === "veski:ended" || type === "veski:next" || type === "veski:theater";
 }

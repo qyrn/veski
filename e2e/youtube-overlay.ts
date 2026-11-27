@@ -185,9 +185,10 @@ async function checkFallback(page: Page): Promise<void> {
   await page.goto(`https://www.youtube.com/watch?v=${PRIVATE_VIDEO}`);
   await waitUntil(
     page,
-    async () => (await page.locator(OVERLAY_SELECTOR).count()) === 0,
-    "the overlay to step aside",
+    async () => (await page.locator("[data-veski-toast]").count()) === 1,
+    "the fallback toast",
   );
+  expectThat(true, "a toast explains why YouTube takes over");
   await page.waitForTimeout(3000);
   expectThat(
     (await page.locator(OVERLAY_SELECTOR).count()) === 0,

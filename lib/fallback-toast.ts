@@ -39,6 +39,7 @@ let currentToast: HTMLElement | null = null;
 export function showFallbackToast(kind: FailureKind): void {
   currentToast?.remove();
   const host = document.createElement("div");
+  host.dataset.veskiToast = kind;
   const shadow = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = TOAST_STYLE;

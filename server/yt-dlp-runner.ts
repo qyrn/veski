@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { runWithChromeSession } from "./cookie-jar.ts";
+import { jarIsFresh, runWithChromeSession } from "./cookie-jar.ts";
 import { isBotCheck } from "./failure-kind.ts";
 
 const runFile = promisify(execFile);
@@ -32,7 +32,9 @@ async function runYtDlp(videoId: string, cookieArguments: string[]): Promise<unk
 }
 
 export async function fetchVideoJson(videoId: string): Promise<unknown> {
-  if (Date.now() < cookiesNeededUntilMs) return dumpWithChromeSession(videoId);
+  if (Date.now() < cookiesNeededUntilMs || (await jarIsFresh())) {
+    return dumpWithChromeSession(videoId);
+  }
   try {
     return await runYtDlp(videoId, []);
   } catch (error) {

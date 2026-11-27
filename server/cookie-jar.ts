@@ -14,7 +14,7 @@ let browserReads: Promise<unknown> = Promise.resolve();
 
 type CookieCommand<Result> = (cookieArguments: string[]) => Promise<Result>;
 
-async function jarIsFresh(): Promise<boolean> {
+export async function jarIsFresh(): Promise<boolean> {
   try {
     const { mtimeMs } = await stat(jarPath);
     return Date.now() - mtimeMs < JAR_MAX_AGE_MS;

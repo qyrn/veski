@@ -21,36 +21,48 @@ J'en avais marre des pubs YouTube depuis que j'ai plus Premium. Alors j'ai fait 
 
 ## 🎬 Ce qu'il y a dedans
 
-Ouvre une vidéo comme d'hab sur youtube.com. Veski récupère les flux avec [yt-dlp](https://github.com/yt-dlp/yt-dlp), choisit la meilleure qualité que ton navigateur décode sans saccade, 4K comprise, et lance la lecture. Pendant ce temps, le lecteur de YouTube reste en pause juste en dessous, pub comprise. Comme rien n'est bloqué, YouTube a aucune raison de sortir son alerte anti-bloqueur.
+Ouvre une vidéo comme d'hab sur youtube.com. Veski récupère les flux avec [yt-dlp](https://github.com/yt-dlp/yt-dlp), choisit la meilleure qualité que ton navigateur décode sans saccade, 4K comprise, et lance la lecture. Pendant ce temps, le vrai lecteur de YouTube tourne juste en dessous, sans le son et dans la plus petite qualité, pub comprise. Comme rien n'est bloqué, YouTube a aucune raison de sortir son alerte anti-bloqueur.
 
 Le reste de la page bouge pas : commentaires, recommandations, playlist. Un clic sur un horodatage dans les commentaires fait sauter la vidéo au bon moment, le bouton suivant passe à la vidéo d'après, et à la fin Veski enchaîne comme YouTube quand t'as la lecture auto ou une playlist.
 
-| Touche             | Ce que ça fait                    |
-| ------------------ | --------------------------------- |
-| `k` ou `Espace`    | Lecture ou pause                  |
-| `j` / `l`          | Reculer ou avancer de 10 secondes |
-| `←` / `→`          | Reculer ou avancer de 5 secondes  |
-| `m`                | Couper ou remettre le son         |
-| `c`                | Activer ou couper les sous-titres |
-| `f` ou double-clic | Plein écran                       |
-| `t`                | Mode cinéma de YouTube            |
+| Touche             | Ce que ça fait                                                |
+| ------------------ | ------------------------------------------------------------- |
+| `k` ou `Espace`    | Lecture ou pause                                              |
+| `j` / `l`          | Reculer ou avancer de 10 secondes                             |
+| `←` / `→`          | Reculer ou avancer de 5 secondes                              |
+| `m`                | Couper ou remettre le son                                     |
+| `c`                | Activer ou couper les sous-titres                             |
+| `f` ou double-clic | Plein écran                                                   |
+| `t`                | Mode cinéma de YouTube                                        |
+| `0` à `9`          | Sauter à 0 %, 10 %… 90 % de la vidéo                          |
+| `↑` / `↓`          | Monter ou baisser le volume, quand le lecteur est sélectionné |
+
+## 📺 Ton historique continue de marcher
+
+Comme le lecteur de YouTube tourne en silence sous Veski et suit ta position (pause, saut, vitesse), YouTube voit que tu regardes. Les vidéos arrivent dans ton historique, la barre rouge « déjà vu » s'affiche sur les miniatures, et quand tu reviens sur une vidéo commencée, Veski reprend là où tu l'avais laissée.
 
 ## ⚡ Ça démarre tout de suite
 
-YouTube impose quelques secondes d'attente avant de laisser lire une vidéo qu'on vient de demander. Du coup Veski s'en occupe avant ton clic : dès que ta souris s'arrête sur une miniature ou un titre, la vidéo se prépare en fond, et sur une page de vidéo, la suivante et les premières recommandations sont déjà prêtes. Quand tu cliques sur une vidéo préparée, elle démarre en moins d'une seconde. Sinon, t'as la miniature et le rond de chargement tout de suite, le temps que ça arrive.
+YouTube impose quelques secondes d'attente avant de laisser lire une vidéo qu'on vient de demander. Du coup Veski s'en occupe avant ton clic : les miniatures qui restent un peu à l'écran se préparent en fond, celle que tu survoles passe devant, et sur une page de vidéo, la suivante est déjà prête. Quand tu cliques sur une vidéo préparée, elle démarre en à peu près une seconde. Sinon, t'as la miniature et le rond de chargement tout de suite, le temps que ça arrive.
 
 ## ⚙️ Qualité, vitesse et sous-titres
 
-La roue crantée ouvre les réglages, comme sur YouTube. Dans Qualité, chaque définition affiche aussi son codec (AV1, VP9 ou H.264), et tu peux en changer en pleine lecture sans que la vidéo reparte du début. Auto reprend la meilleure.
+La roue crantée ouvre les réglages, comme sur YouTube. Dans Qualité, chaque définition affiche aussi son codec (AV1, VP9 ou H.264), et tu peux en changer en pleine lecture sans que la vidéo reparte du début. Ton choix est gardé pour les vidéos suivantes, et si elle existe pas, Veski prend la plus proche en dessous. Auto reprend la meilleure.
 
 <div align="center">
 <img src="docs/quality.png" width="600" alt="Le menu Qualité ouvert, de 2160p60 à 144p, chacune avec son codec AV1, et Auto coché en bas" />
 </div>
 
+En survolant la barre de progression, t'as l'image du moment, et les chapitres sont découpés comme sur YouTube, avec leur titre au-dessus.
+
+<div align="center">
+<img src="docs/preview.png" width="600" alt="La barre de progression découpée en chapitres, avec au survol l'aperçu de l'image, le chapitre Tuples et le temps 1:21:18" />
+</div>
+
 Pour les sous-titres, t'as les vrais sous-titres de la vidéo, ceux générés automatiquement dans sa langue d'origine, et une traduction automatique en français quand y'en a pas déjà. Veski retient ta langue, donc la prochaine vidéo qui l'a s'ouvre direct avec.
 
 > [!TIP]
-> Le volume et la langue des sous-titres sont gardés d'une vidéo à l'autre, pas besoin de les remettre à chaque fois.
+> Le volume, la qualité et la langue des sous-titres sont gardés d'une vidéo à l'autre, pas besoin de les remettre à chaque fois.
 
 ## 🔴 Les lives
 
@@ -75,7 +87,7 @@ Le plus important, c'est yt-dlp : YouTube change souvent ses protections, et un 
 
 ## 🔒 Et tes données ?
 
-Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, exactement comme le site le ferait, et les vidéos passent par le serveur local avant d'arriver dans le lecteur. Avec le préchargement, YouTube voit aussi passer les vidéos que tu survoles, pas seulement celles que tu ouvres (15 par minute au plus).
+Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, exactement comme le site le ferait, et les vidéos passent par le serveur local avant d'arriver dans le lecteur. Avec le préchargement, YouTube voit aussi passer les vidéos affichées ou survolées, pas seulement celles que tu ouvres (30 par minute au plus). Et comme son lecteur tourne en silence sous Veski, il enregistre ce que tu regardes comme d'habitude.
 
 Quand YouTube demande de prouver qu'on n'est pas un robot, yt-dlp réessaie avec ta session YouTube de Chrome. Les cookies sont lus en local via KWallet et partent seulement vers YouTube, comme quand ton navigateur charge la page. Une copie reste 30 minutes dans `/run/user/<ton uid>/veski/`, un dossier en mémoire qui n'est lisible que par toi et qui se vide quand tu te déconnectes. Le reste ne touche pas ton disque : les infos des vidéos restent en mémoire et partent quand le serveur s'arrête.
 
@@ -86,7 +98,7 @@ L'extension garde juste ton volume et ta langue de sous-titres, dans le stockage
 <details>
 <summary><b>Le lecteur normal de YouTube revient, avec les pubs</b></summary>
 <br />
-Veski a pas réussi à lire la vidéo et a rendu la main à YouTube. La raison est écrite dans la console de la page (F12), sur une ligne qui commence par « veski handed the video back to YouTube ». Le plus souvent, le serveur est éteint (<code>systemctl --user status veski</code>) ou yt-dlp est trop vieux. Les vidéos privées ou avec une limite d'âge passent pas non plus, yt-dlp y a pas accès sans compte.
+Veski a pas réussi à lire la vidéo et a rendu la main à YouTube. Un petit message en bas à gauche te dit pourquoi : vidéo privée ou réservée aux adultes, YouTube qui bloque, yt-dlp à mettre à jour ou serveur arrêté (<code>systemctl --user status veski</code>), avec quoi faire à chaque fois.
 </details>
 
 <details>

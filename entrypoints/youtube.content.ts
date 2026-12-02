@@ -136,6 +136,7 @@ export default defineContentScript({
           if (!activeOverlay.playerStarted) return;
           sendBridgeCommand({
             action: "shadow",
+            videoId: activeOverlay.videoId,
             time: event.data.time,
             paused: event.data.paused,
             rate: event.data.rate,

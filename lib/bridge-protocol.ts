@@ -2,7 +2,14 @@ export const BRIDGE_COMMAND_EVENT = "veski:bridge-command";
 export const BRIDGE_REPORT_EVENT = "veski:bridge-report";
 
 export type BridgeCommand =
-  | { action: "shadow"; time: number; paused: boolean; rate: number; followTime: boolean }
+  | {
+      action: "shadow";
+      videoId: string;
+      time: number;
+      paused: boolean;
+      rate: number;
+      followTime: boolean;
+    }
   | { action: "release"; resumePlayback: boolean }
   | { action: "reset" };
 
@@ -30,6 +37,7 @@ export function readBridgeCommand(detail: unknown): BridgeCommand | null {
   if (data === null) return null;
   if (
     data.action === "shadow" &&
+    typeof data.videoId === "string" &&
     isFiniteNumber(data.time) &&
     typeof data.paused === "boolean" &&
     isFiniteNumber(data.rate) &&
@@ -37,6 +45,7 @@ export function readBridgeCommand(detail: unknown): BridgeCommand | null {
   ) {
     return {
       action: "shadow",
+      videoId: data.videoId,
       time: data.time,
       paused: data.paused,
       rate: data.rate,

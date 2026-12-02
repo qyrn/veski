@@ -9,6 +9,7 @@ export interface YoutubePlayerApi {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getPlayerState(): number;
+  getVideoData(): { video_id?: string };
   getPlaybackRate(): number;
   setPlaybackRate(rate: number): void;
   setPlaybackQualityRange?(minimum: string, maximum: string): void;
@@ -74,7 +75,13 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
     return environment.now() > resumeCheckDeadline;
   };
 
-  const shadow = (time: number, paused: boolean, rate: number, followTime: boolean): void => {
+  const shadow = (
+    videoId: string,
+    time: number,
+    paused: boolean,
+    rate: number,
+    followTime: boolean,
+  ): void => {
     const player = environment.findPlayer();
     if (player === null) return;
     silence(player);
@@ -82,6 +89,7 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
       player.playVideo();
       return;
     }
+    if (player.getVideoData().video_id !== videoId) return;
     if (!resumeChecked) {
       resumeChecked = checkResumePoint(player);
       return;
@@ -133,7 +141,7 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
     handle(command) {
       switch (command.action) {
         case "shadow":
-          shadow(command.time, command.paused, command.rate, command.followTime);
+          shadow(command.videoId, command.time, command.paused, command.rate, command.followTime);
           return;
         case "release":
           release(command.resumePlayback);

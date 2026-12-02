@@ -15,6 +15,7 @@ const REQUIRED_METHODS = [
   "seekTo",
   "getCurrentTime",
   "getPlayerState",
+  "getVideoData",
   "getPlaybackRate",
   "setPlaybackRate",
 ] as const;

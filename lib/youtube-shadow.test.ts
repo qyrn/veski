@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { BridgeReport } from "./bridge-protocol.ts";
 import { createShadowController, type YoutubePlayerApi } from "./youtube-shadow.ts";
 
-function fakePlayer(start: { time: number; state: number; muted: boolean }) {
+interface PlayerStart {
+  time: number;
+  state: number;
+  muted: boolean;
+  videoId?: string;
+}
+
+const WATCHED_VIDEO_ID = "9FNQgJmkGYE";
+
+function fakePlayer(start: PlayerStart) {
   const calls: string[] = [];
   let time = start.time;
   let state = start.state;
@@ -32,6 +41,7 @@ function fakePlayer(start: { time: number; state: number; muted: boolean }) {
     },
     getCurrentTime: () => time,
     getPlayerState: () => state,
+    getVideoData: () => ({ video_id: start.videoId ?? WATCHED_VIDEO_ID }),
     getPlaybackRate: () => rate,
     setPlaybackRate: (value) => {
       rate = value;
@@ -44,7 +54,7 @@ function fakePlayer(start: { time: number; state: number; muted: boolean }) {
   return { player, calls };
 }
 
-function setup(start: { time: number; state: number; muted: boolean }, adShowing = false) {
+function setup(start: PlayerStart, adShowing = false) {
   const { player, calls } = fakePlayer(start);
   const reports: BridgeReport[] = [];
   let now = 0;
@@ -55,7 +65,14 @@ function setup(start: { time: number; state: number; muted: boolean }, adShowing
     now: () => now,
   });
   const shadow = (time: number, paused = false, rate = 1) =>
-    controller.handle({ action: "shadow", time, paused, rate, followTime: true });
+    controller.handle({
+      action: "shadow",
+      videoId: WATCHED_VIDEO_ID,
+      time,
+      paused,
+      rate,
+      followTime: true,
+    });
   return { controller, calls, reports, shadow, advance: (ms: number) => (now += ms) };
 }
 
@@ -75,6 +92,19 @@ describe("createShadowController", () => {
     expect(calls).toEqual(["rate 1.5"]);
     shadow(400, true, 1.5);
     expect(calls.slice(-2)).toEqual(["pause", "seek 400"]);
+  });
+
+  it("ignores YouTube while it still plays the previous video", () => {
+    const { calls, reports, shadow } = setup({
+      time: 931,
+      state: 1,
+      muted: true,
+      videoId: "nNZnbeiT79I",
+    });
+    shadow(0);
+    shadow(0.5);
+    expect(reports).toEqual([]);
+    expect(calls).toEqual(["quality tiny"]);
   });
 
   it("stops waiting for a resume point after a few seconds", () => {

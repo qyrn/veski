@@ -10,6 +10,7 @@ export interface OverlayState {
   videoHeight: number;
   currentTime: number;
   audioDrift: number;
+  delivery: "hls" | "dash";
   paused: boolean;
   playbackRates: [number, number];
   live: boolean;
@@ -37,7 +38,8 @@ export async function readOverlayState(page: Page): Promise<OverlayState> {
       videoId: new URLSearchParams(location.search).get("v"),
       videoHeight: video.videoHeight,
       currentTime: video.currentTime,
-      audioDrift: audio.currentTime - video.currentTime,
+      audioDrift: audio.currentSrc === "" ? 0 : audio.currentTime - video.currentTime,
+      delivery: audio.currentSrc === "" ? ("hls" as const) : ("dash" as const),
       paused: video.paused,
       playbackRates: [video.playbackRate, audio.playbackRate] as [number, number],
       live: document.getElementById("player")?.classList.contains("is-live") ?? false,
@@ -57,8 +59,9 @@ export async function waitUntil(
   page: Page,
   condition: () => Promise<boolean>,
   description: string,
+  timeoutMs = WAIT_TIMEOUT_MS,
 ): Promise<void> {
-  const deadline = Date.now() + WAIT_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (await condition().catch(() => false)) return;
     await page.waitForTimeout(POLL_MS);

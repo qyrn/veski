@@ -49,6 +49,8 @@ export interface StreamCatalog {
   thumbnailUrl: string | null;
   videoOptions: VideoStreamOption[];
   audio: AudioStreamOption;
+  hlsManifestUrl: string | null;
+  dashAvailableAtMs: number;
   subtitles: SubtitleOption[];
   chapters: Chapter[];
   storyboard: Storyboard | null;

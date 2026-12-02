@@ -27,6 +27,7 @@ import { rememberVolume } from "../../lib/volume-memory.ts";
 import { type ControlBar, mountControlBar } from "./control-bar.ts";
 import { requireElement } from "./dom.ts";
 import { swapSourceBehindFrozenFrame } from "./frozen-frame.ts";
+import { type HlsBridge, startHlsBridge } from "./hls-bridge.ts";
 import { mountSettingsMenu } from "./settings-menu.ts";
 import { mountSubtitles, type SubtitleControl } from "./subtitles.ts";
 
@@ -67,6 +68,7 @@ let currentVideoOption: VideoStreamOption | null = null;
 const LIVE_STARTING_BANDWIDTH = 8_000_000;
 const STATE_REPORT_INTERVAL_MS = 1000;
 const RESUME_ONLY_BEFORE_SECONDS = 5;
+const HLS_BRIDGE_MIN_WAIT_MS = 500;
 
 const reportFailure = (kind: FailureKind, detail: string): void =>
   notifyPage({ type: "veski:failed", kind, detail });
@@ -75,6 +77,8 @@ let subtitles: SubtitleControl | null = null;
 let leadingMediaElement = (): HTMLMediaElement => video;
 let pendingSkip: RelayedSkip | null = null;
 let acceptsYoutubeResume = false;
+let hlsBridge: HlsBridge | null = null;
+let dashAudioPath: string | null = null;
 
 const controls: ControlBar = mountControlBar(video, {
   onNext: () => notifyPage({ type: "veski:next" }),
@@ -88,12 +92,22 @@ function handlePlayerKey(key: ForwardedPlayerKey): void {
   else applyPlayerKey(video, key);
 }
 
+function attachDashAudio(): void {
+  if (dashAudioPath === null) return;
+  leadingMediaElement = syncAudioToVideo(video, audio);
+  audio.src = `${SERVER_ORIGIN}${dashAudioPath}`;
+  dashAudioPath = null;
+}
+
 function playVideoOption(option: VideoStreamOption): void {
+  attachDashAudio();
   const resumeAt = video.currentTime;
-  const wasPlaying = currentVideoOption !== null && !video.paused;
+  const wasPlaying = !video.paused;
   currentVideoOption = option;
   audio.pause();
   swapSourceBehindFrozenFrame(video, frozenFrame, () => {
+    hlsBridge?.stop();
+    hlsBridge = null;
     video.src = `${SERVER_ORIGIN}${option.streamPath}`;
     video.currentTime = resumeAt;
   });
@@ -158,20 +172,40 @@ async function startPlayback(): Promise<void> {
   const bestOption = rankedOptions[0];
   if (bestOption === undefined) throw new Error("no playable video stream");
 
-  leadingMediaElement = syncAudioToVideo(video, audio);
   rememberVolume(video);
   subtitles = mountSubtitles(video, catalog.subtitles);
   controls.setSeekPreview(catalog.chapters, catalog.storyboard);
   const levels = qualityLevels(rankedOptions);
   const preferredLevel = pickPreferredLevel(levels, readPreferredQuality());
+  const startOption = preferredLevel?.option ?? bestOption;
   mountSettings(levels, preferredLevel, subtitles);
-  audio.src = `${SERVER_ORIGIN}${catalog.audio.streamPath}`;
+  dashAudioPath = catalog.audio.streamPath;
   const requestedStart = Number(parameters.get("t") ?? "0") || 0;
   const savedPosition = readSavedPosition(localStorage, videoId);
   acceptsYoutubeResume = requestedStart === 0 && savedPosition === null;
-  video.currentTime = requestedStart > 0 ? requestedStart : (savedPosition ?? 0);
-  keepPositionSaved(videoId, video, leadingMediaElement);
-  playVideoOption(preferredLevel?.option ?? bestOption);
+  const startAt = requestedStart > 0 ? requestedStart : (savedPosition ?? 0);
+  keepPositionSaved(videoId, video, () => leadingMediaElement());
+  const dashWaitMs = catalog.dashAvailableAtMs - Date.now();
+  if (catalog.hlsManifestUrl !== null && dashWaitMs > HLS_BRIDGE_MIN_WAIT_MS) {
+    hlsBridge = await startHlsBridge(
+      video,
+      catalog.hlsManifestUrl,
+      startAt,
+      startOption,
+      (detail) => {
+        console.warn(`veski leaves HLS for DASH: ${detail}`);
+        playVideoOption(startOption);
+      },
+    );
+  }
+  if (hlsBridge === null) {
+    video.currentTime = startAt;
+    playVideoOption(startOption);
+  } else if (!hlsBridge.matchesDash) {
+    window.setTimeout(() => {
+      if (hlsBridge !== null) playVideoOption(startOption);
+    }, dashWaitMs);
+  }
   video.play().catch(() => undefined);
 }
 
@@ -259,8 +293,7 @@ function listenToOwnKeys(): void {
 function reportMediaFailure(event: Event): void {
   const failedElement = event.currentTarget;
   if (!(failedElement instanceof HTMLMediaElement)) return;
-  const videoDescription =
-    currentVideoOption === null ? "live" : describeOption(currentVideoOption);
+  const videoDescription = currentVideoOption === null ? "hls" : describeOption(currentVideoOption);
   const source = failedElement === video ? `video ${videoDescription}` : "audio";
   reportFailure(
     "playback",

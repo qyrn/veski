@@ -18,6 +18,9 @@ export function syncAudioToVideo(
   video: HTMLVideoElement,
   audio: HTMLAudioElement,
 ): () => HTMLMediaElement {
+  audio.volume = video.volume;
+  audio.muted = video.muted;
+  audio.playbackRate = video.playbackRate;
   let videoPausedForAudio = false;
   let audioLeads = false;
   let catchUp: CatchUp | null = null;

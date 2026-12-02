@@ -36,6 +36,11 @@ export function buildStreamCatalog(
       mimeType: info.audioFormat.mimeType,
       codec: info.audioFormat.codec,
     },
+    hlsManifestUrl: info.hlsManifestUrl,
+    dashAvailableAtMs: Math.max(
+      info.audioFormat.availableAtMs,
+      ...info.videoFormats.map((format) => format.availableAtMs),
+    ),
     subtitles: info.subtitles.map((subtitle) => ({
       subtitlePath: `/subtitle/${registerStream({ videoId, formatId: subtitle.trackId })}`,
       languageCode: subtitle.languageCode,

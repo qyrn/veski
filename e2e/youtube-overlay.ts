@@ -20,11 +20,12 @@ const VIDEO_WITH_FRENCH_SUBTITLES = "q6fgVVmdpgY";
 const LIVE_STREAM = "rFZHOHl-L8A";
 const PRIVATE_VIDEO = "wZZ7oFKsKzY";
 const MAX_AUDIO_DRIFT_SECONDS = 0.15;
+const DASH_AVAILABILITY_TIMEOUT_MS = 60_000;
 
 function expectHealthyPlayback(state: OverlayState, videoId: string): void {
   expectThat(state.videoId === videoId, `overlay plays ${videoId}`);
   expectThat(state.overlayCount === 1, "exactly one overlay on the page");
-  expectThat(state.videoHeight >= 720, `stream is HD (${state.videoHeight}p)`);
+  expectThat(state.videoHeight >= 720, `stream is HD (${state.videoHeight}p, ${state.delivery})`);
   expectThat(!state.paused, "overlay video is playing");
   expectThat(state.youtubeMuted, "YouTube's own player stays muted underneath");
   expectThat(
@@ -215,6 +216,31 @@ async function checkNextVideo(page: Page): Promise<void> {
   expectHealthyPlayback(await waitForPlayback(page, nextVideoId), nextVideoId);
 }
 
+async function checkHlsToDash(page: Page): Promise<void> {
+  const before = await readOverlayState(page);
+  if (before.delivery !== "hls") {
+    console.log("skip - the next video already started on DASH");
+    return;
+  }
+  await pickSetting(page, /^Qualité/, /^720p/);
+  await waitUntil(
+    page,
+    async () => {
+      const state = await readOverlayState(page);
+      return state.delivery === "dash" && state.videoHeight === 720 && !state.paused;
+    },
+    "the switch from HLS to the 720p DASH stream",
+    DASH_AVAILABILITY_TIMEOUT_MS,
+  );
+  await page.waitForTimeout(1500);
+  const after = await readOverlayState(page);
+  expectThat(after.currentTime >= before.currentTime, "leaving HLS for DASH keeps the position");
+  expectThat(
+    Math.abs(after.audioDrift) < MAX_AUDIO_DRIFT_SECONDS,
+    `DASH audio in sync after leaving HLS (${after.audioDrift.toFixed(3)}s)`,
+  );
+}
+
 async function checkSubtitles(page: Page): Promise<void> {
   await openVideo(page, VIDEO_WITH_FRENCH_SUBTITLES);
   await waitForPlayback(page, VIDEO_WITH_FRENCH_SUBTITLES);
@@ -302,6 +328,7 @@ try {
   await checkResumeAfterReload(page);
   await checkTheaterMode(page);
   await checkNextVideo(page);
+  await checkHlsToDash(page);
   await checkSubtitles(page);
   await checkLiveStream(page);
   await checkFallback(page);

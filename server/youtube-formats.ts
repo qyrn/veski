@@ -27,6 +27,7 @@ export interface ParsedVideoInfo {
   thumbnailUrl: string | null;
   videoFormats: UpstreamVideoFormat[];
   audioFormat: UpstreamFormat;
+  hlsManifestUrl: string | null;
   subtitles: UpstreamSubtitle[];
   chapters: Chapter[];
   storyboard: Storyboard | null;
@@ -135,20 +136,25 @@ function pickBestAudio(candidates: RankedAudioFormat[]): UpstreamFormat | null {
   return ranked[0]?.format ?? null;
 }
 
-function parseLiveInfo(rawInfo: JsonObject, rawFormats: unknown[]): ParsedLiveInfo {
+function findHlsManifestUrl(rawFormats: unknown[]): string | null {
   for (const rawFormat of rawFormats) {
     if (!isJsonObject(rawFormat) || readString(rawFormat, "protocol") !== "m3u8_native") continue;
     const manifestUrl = readString(rawFormat, "manifest_url");
-    if (manifestUrl === null) continue;
-    return {
-      kind: "live",
-      title: readString(rawInfo, "title") ?? "",
-      thumbnailUrl: readString(rawInfo, "thumbnail"),
-      manifestUrl,
-      expiresAtMs: Date.now() + DEFAULT_URL_LIFETIME_MS,
-    };
+    if (manifestUrl !== null) return manifestUrl;
   }
-  throw new Error("live stream has no HLS manifest");
+  return null;
+}
+
+function parseLiveInfo(rawInfo: JsonObject, rawFormats: unknown[]): ParsedLiveInfo {
+  const manifestUrl = findHlsManifestUrl(rawFormats);
+  if (manifestUrl === null) throw new Error("live stream has no HLS manifest");
+  return {
+    kind: "live",
+    title: readString(rawInfo, "title") ?? "",
+    thumbnailUrl: readString(rawInfo, "thumbnail"),
+    manifestUrl,
+    expiresAtMs: Date.now() + DEFAULT_URL_LIFETIME_MS,
+  };
 }
 
 export function parseVideoInfo(rawInfo: unknown): ParsedVideoInfo | ParsedLiveInfo {
@@ -177,6 +183,7 @@ export function parseVideoInfo(rawInfo: unknown): ParsedVideoInfo | ParsedLiveIn
     thumbnailUrl: readString(rawInfo, "thumbnail"),
     videoFormats,
     audioFormat,
+    hlsManifestUrl: findHlsManifestUrl(rawInfo.formats),
     subtitles: parseSubtitleTracks(rawInfo),
     chapters: parseChapters(rawInfo),
     storyboard: parseLargestStoryboard(rawInfo.formats),

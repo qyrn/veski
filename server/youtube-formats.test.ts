@@ -69,6 +69,24 @@ describe("parseVideoInfo", () => {
     expect(info.audioFormat.formatId).toBe("251");
   });
 
+  it("keeps the HLS manifest of a recorded video, playable before the DASH streams", () => {
+    const info = parseRecorded({
+      formats: [
+        videoFormat({ format_id: "313" }),
+        audioFormat({ format_id: "251" }),
+        {
+          format_id: "628",
+          protocol: "m3u8_native",
+          vcodec: "vp09.00.51.08",
+          acodec: "none",
+          manifest_url: "https://manifest.googlevideo.com/hls_variant.m3u8",
+        },
+      ],
+    });
+    expect(info.hlsManifestUrl).toBe("https://manifest.googlevideo.com/hls_variant.m3u8");
+    expect(info.videoFormats.map((format) => format.formatId)).toEqual(["313"]);
+  });
+
   it("fails when no separate audio stream exists", () => {
     expect(() => parseVideoInfo({ formats: [videoFormat({ format_id: "303" })] })).toThrow();
   });

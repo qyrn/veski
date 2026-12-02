@@ -6,6 +6,8 @@ import {
 import { isYoutubeMainVideo } from "../lib/youtube-page.ts";
 import { createShadowController, type YoutubePlayerApi } from "../lib/youtube-shadow.ts";
 
+const QUALITY_PREFERENCE_KEY = "yt-player-quality";
+
 const REQUIRED_METHODS = [
   "mute",
   "unMute",
@@ -36,6 +38,12 @@ export default defineContentScript({
       findPlayer: () => {
         const element = findMoviePlayer();
         return isYoutubePlayerApi(element) ? element : null;
+      },
+      withoutSavingQuality: (change) => {
+        const savedPreference = localStorage.getItem(QUALITY_PREFERENCE_KEY);
+        change();
+        if (savedPreference === null) localStorage.removeItem(QUALITY_PREFERENCE_KEY);
+        else localStorage.setItem(QUALITY_PREFERENCE_KEY, savedPreference);
       },
       isAdShowing: () => findMoviePlayer()?.classList.contains("ad-showing") ?? false,
       report: (report) => {

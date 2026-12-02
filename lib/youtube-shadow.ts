@@ -29,6 +29,7 @@ const MAX_SKIP_ORIGIN_DISTANCE_SECONDS = MAX_SHADOW_DRIFT_SECONDS + 2;
 export interface ShadowEnvironment {
   findPlayer(): YoutubePlayerApi | null;
   isAdShowing(): boolean;
+  withoutSavingQuality(change: () => void): void;
   report(report: BridgeReport): void;
   now(): number;
 }
@@ -59,7 +60,9 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
       mutedByVeski = true;
     }
     if (!qualityLowered) {
-      player.setPlaybackQualityRange?.(SHADOW_QUALITY, SHADOW_QUALITY);
+      environment.withoutSavingQuality(() =>
+        player.setPlaybackQualityRange?.(SHADOW_QUALITY, SHADOW_QUALITY),
+      );
       qualityLowered = true;
     }
   };
@@ -132,7 +135,7 @@ export function createShadowController(environment: ShadowEnvironment): ShadowCo
     reset();
     if (player === null) return;
     restoreSound();
-    player.setPlaybackQualityRange?.("auto", "auto");
+    environment.withoutSavingQuality(() => player.setPlaybackQualityRange?.("auto", "auto"));
     if (resumePlayback) player.playVideo();
     else player.pauseVideo();
   };

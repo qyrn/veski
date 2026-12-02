@@ -61,6 +61,7 @@ function setup(start: PlayerStart, adShowing = false) {
   const controller = createShadowController({
     findPlayer: () => player,
     isAdShowing: () => adShowing,
+    withoutSavingQuality: (change) => change(),
     report: (report) => reports.push(report),
     now: () => now,
   });

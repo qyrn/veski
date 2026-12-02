@@ -13,15 +13,16 @@ import { pinFrameOver } from "../lib/overlay-placement.ts";
 import { relaySponsorBlockSegments } from "../lib/sponsorblock-relay.ts";
 import { startVideoPrefetcher } from "../lib/video-prefetcher.ts";
 import {
-  findMoviePlayer,
+  findWatchPagePlayer,
   goToNextVideo,
   goToNextVideoIfYoutubeWould,
   isEditableTarget,
   isYoutubeMainVideo,
   muteYoutubeMainVideo,
   toggleTheaterMode,
-  waitForMoviePlayer,
+  waitForBody,
 } from "../lib/youtube-page.ts";
+import { coverYoutubePlayer, installYoutubePlayerCover } from "../lib/youtube-player-cover.ts";
 import { hideStallToastsWhileActive } from "../lib/youtube-stall-toast.ts";
 import { startSeconds, watchedVideoId } from "../lib/youtube-url.ts";
 
@@ -49,6 +50,7 @@ export default defineContentScript({
     const extensionOrigin = new URL(playerUrl).origin;
     const videoIdsLeftToYoutube = new Set<string>();
     let activeOverlay: ActiveOverlay | null = null;
+    installYoutubePlayerCover();
 
     const postToPlayer = (message: PageToPlayerMessage): void => {
       activeOverlay?.frame.contentWindow?.postMessage(message, extensionOrigin);
@@ -65,15 +67,16 @@ export default defineContentScript({
       activeOverlay?.mountAbort.abort();
       activeOverlay?.frame.remove();
       activeOverlay = null;
+      coverYoutubePlayer(false);
     };
 
     const mountOverlay = async (videoId: string, overlay: ActiveOverlay): Promise<void> => {
-      await waitForMoviePlayer(overlay.mountAbort.signal);
+      const body = await waitForBody(overlay.mountAbort.signal);
       const frameUrl = new URL(playerUrl);
       frameUrl.searchParams.set("v", videoId);
       frameUrl.searchParams.set("t", String(startSeconds(new URL(location.href))));
       overlay.frame.src = frameUrl.href;
-      pinFrameOver(overlay.frame, findMoviePlayer, overlay.mountAbort.signal);
+      pinFrameOver(overlay.frame, findWatchPagePlayer, overlay.mountAbort.signal);
       hideStallToastsWhileActive(overlay.mountAbort.signal);
       relaySponsorBlockSegments(
         videoId,
@@ -84,7 +87,7 @@ export default defineContentScript({
         },
         overlay.mountAbort.signal,
       );
-      document.body.append(overlay.frame);
+      body.append(overlay.frame);
       muteYoutubeMainVideo();
     };
 
@@ -105,6 +108,7 @@ export default defineContentScript({
         mountAbort: new AbortController(),
       };
       activeOverlay = overlay;
+      coverYoutubePlayer(true);
       mountOverlay(videoId, overlay).catch(() => undefined);
     };
 
@@ -204,6 +208,7 @@ export default defineContentScript({
       { capture: true },
     );
 
+    document.addEventListener("yt-navigate-start", syncOverlayWithUrl);
     document.addEventListener("yt-navigate-finish", syncOverlayWithUrl);
     syncOverlayWithUrl();
     startVideoPrefetcher((message) => {

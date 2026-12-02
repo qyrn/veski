@@ -4,18 +4,20 @@ export function findMoviePlayer(): HTMLElement | null {
   return document.getElementById(MOVIE_PLAYER_ID);
 }
 
-export function waitForMoviePlayer(signal: AbortSignal): Promise<HTMLElement> {
+export function findWatchPagePlayer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`ytd-watch-flexy #${MOVIE_PLAYER_ID}`);
+}
+
+export function waitForBody(signal: AbortSignal): Promise<HTMLElement> {
   return new Promise((resolve, reject) => {
-    const existing = findMoviePlayer();
-    if (existing !== null) {
-      resolve(existing);
+    if (document.body !== null) {
+      resolve(document.body);
       return;
     }
     const observer = new MutationObserver(() => {
-      const moviePlayer = findMoviePlayer();
-      if (moviePlayer === null) return;
+      if (document.body === null) return;
       observer.disconnect();
-      resolve(moviePlayer);
+      resolve(document.body);
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     signal.addEventListener("abort", () => {

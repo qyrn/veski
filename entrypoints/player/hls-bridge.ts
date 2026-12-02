@@ -1,4 +1,5 @@
 import { matchesTarget, type PictureSize, pickBridgeLevel } from "../../lib/hls-bridge-level.ts";
+import { pickOriginalAudioTrack } from "../../lib/original-audio-track.ts";
 
 export interface HlsBridge {
   matchesDash: boolean;
@@ -18,6 +19,15 @@ export async function startHlsBridge(
   let reportFatalError = (_detail: string): void => undefined;
   hls.on(Hls.Events.ERROR, (_event, data) => {
     if (data.fatal) reportFatalError(`hls ${data.type}: ${data.details}`);
+  });
+  hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_event, data) => {
+    const originalTrack = pickOriginalAudioTrack(
+      data.audioTracks.map((track) => ({
+        name: track.name,
+        youtubeTags: track.attrs["YT-EXT-XTAGS"],
+      })),
+    );
+    if (originalTrack !== -1 && originalTrack !== hls.audioTrack) hls.audioTrack = originalTrack;
   });
   const chosenLevel = await new Promise<PictureSize | null>((resolve) => {
     reportFatalError = () => resolve(null);

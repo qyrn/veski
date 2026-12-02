@@ -29,12 +29,24 @@ describe("rankPlayableVideoOptions", () => {
     ]);
   });
 
-  it("drops streams the browser cannot decode smoothly", async () => {
+  it("drops streams decoded in software that the browser finds jerky", async () => {
     const ranked = await rankPlayableVideoOptions(
       [option("av01.0.13M.08", 2160), option("vp9", 1440)],
       async (candidate) => ({ ...smoothEverywhere, smooth: !candidate.codec.startsWith("av01") }),
     );
     expect(ranked.map((candidate) => candidate.codec)).toEqual(["vp9"]);
+  });
+
+  it("trusts hardware decoding even when Chrome's history marks a size as jerky", async () => {
+    const ranked = await rankPlayableVideoOptions(
+      [option("av01.0.09M.08", 1080), option("avc1.4D401F", 720)],
+      async (candidate) => ({
+        supported: true,
+        smooth: candidate.height !== 1080,
+        powerEfficient: true,
+      }),
+    );
+    expect(ranked.map((candidate) => candidate.height)).toEqual([1080, 720]);
   });
 
   it("prefers hardware decoding, then the most efficient codec, at equal size", async () => {

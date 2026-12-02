@@ -28,7 +28,9 @@ export async function rankPlayableVideoOptions(
   const verdicts = await Promise.all(
     options.map(async (option) => ({ option, verdict: await probe(option) })),
   );
-  const playable = verdicts.filter(({ verdict }) => verdict.supported && verdict.smooth);
+  const playable = verdicts.filter(
+    ({ verdict }) => verdict.supported && (verdict.smooth || verdict.powerEfficient),
+  );
   playable.sort(
     (first, second) =>
       byPixelsThenFrameRate(first.option, second.option) ||

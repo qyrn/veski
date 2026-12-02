@@ -1,7 +1,7 @@
 const CHECK_INTERVAL_MS = 500;
 const TOAST_SELECTOR = "tp-yt-paper-toast, yt-notification-action-renderer";
 const STALL_MESSAGE_PATTERN =
-  /ne se lance pas|ne démarre pas|ne se charge pas|not playing|isn.t playing|interruptions/i;
+  /ne se lance pas|ne démarre pas|ne se charge pas|se bloque|not playing|isn.t playing|interruptions|stuck/i;
 
 function updateToasts(hideStalls: boolean): void {
   for (const toast of document.querySelectorAll<HTMLElement>(TOAST_SELECTOR)) {

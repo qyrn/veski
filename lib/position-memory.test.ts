@@ -17,13 +17,14 @@ describe("position memory", () => {
     expect(readSavedPosition(storage, "dQw4w9WgXcQ")).toBeNull();
   });
 
-  it("forgets a video watched to the end or barely started", () => {
+  it("restarts from the beginning a video watched to the end or barely started", () => {
     const storage = memoryStorage();
     savePosition(storage, "aqz-KE-bpKQ", 271.5, 634, 1);
     savePosition(storage, "aqz-KE-bpKQ", 630, 634, 2);
-    expect(readSavedPosition(storage, "aqz-KE-bpKQ")).toBeNull();
-    savePosition(storage, "aqz-KE-bpKQ", 2, 634, 3);
-    expect(readSavedPosition(storage, "aqz-KE-bpKQ")).toBeNull();
+    expect(readSavedPosition(storage, "aqz-KE-bpKQ")).toBe(0);
+    savePosition(storage, "aqz-KE-bpKQ", 271.5, 634, 3);
+    savePosition(storage, "aqz-KE-bpKQ", 2, 634, 4);
+    expect(readSavedPosition(storage, "aqz-KE-bpKQ")).toBe(0);
   });
 
   it("keeps only the most recent videos", () => {

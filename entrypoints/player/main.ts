@@ -74,6 +74,7 @@ const reportFailure = (kind: FailureKind, detail: string): void =>
 let subtitles: SubtitleControl | null = null;
 let leadingMediaElement = (): HTMLMediaElement => video;
 let pendingSkip: RelayedSkip | null = null;
+let acceptsYoutubeResume = false;
 
 const controls: ControlBar = mountControlBar(video, {
   onNext: () => notifyPage({ type: "veski:next" }),
@@ -166,8 +167,9 @@ async function startPlayback(): Promise<void> {
   mountSettings(levels, preferredLevel, subtitles);
   audio.src = `${SERVER_ORIGIN}${catalog.audio.streamPath}`;
   const requestedStart = Number(parameters.get("t") ?? "0") || 0;
-  video.currentTime =
-    requestedStart > 0 ? requestedStart : (readSavedPosition(localStorage, videoId) ?? 0);
+  const savedPosition = readSavedPosition(localStorage, videoId);
+  acceptsYoutubeResume = requestedStart === 0 && savedPosition === null;
+  video.currentTime = requestedStart > 0 ? requestedStart : (savedPosition ?? 0);
   keepPositionSaved(videoId, video, leadingMediaElement);
   playVideoOption(preferredLevel?.option ?? bestOption);
   video.play().catch(() => undefined);
@@ -194,7 +196,10 @@ function listenToPageMessages(): void {
         video.currentTime = event.data.seconds;
         return;
       case "veski:resume":
-        if (video.currentTime < RESUME_ONLY_BEFORE_SECONDS) video.currentTime = event.data.seconds;
+        if (acceptsYoutubeResume && video.currentTime < RESUME_ONLY_BEFORE_SECONDS) {
+          video.currentTime = event.data.seconds;
+        }
+        acceptsYoutubeResume = false;
         return;
       case "veski:skip":
         pendingSkip = { from: event.data.from, to: event.data.to };

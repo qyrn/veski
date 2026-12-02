@@ -52,9 +52,8 @@ export function savePosition(
 ): void {
   if (!Number.isFinite(duration) || duration <= 0) return;
   const positions = readAll(storage);
-  const worthKeeping = time >= MIN_REMEMBERED_SECONDS && time < duration - FORGET_NEAR_END_SECONDS;
-  if (worthKeeping) positions.set(videoId, { time, savedAt: now });
-  else positions.delete(videoId);
+  const worthResuming = time >= MIN_REMEMBERED_SECONDS && time < duration - FORGET_NEAR_END_SECONDS;
+  positions.set(videoId, { time: worthResuming ? time : 0, savedAt: now });
   writeAll(storage, positions);
 }
 

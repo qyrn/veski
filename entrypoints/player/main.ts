@@ -183,7 +183,7 @@ async function startPlayback(): Promise<void> {
   const requestedStart = Number(parameters.get("t") ?? "0") || 0;
   const savedPosition = readSavedPosition(localStorage, videoId);
   acceptsYoutubeResume = requestedStart === 0 && savedPosition === null;
-  const startAt = requestedStart > 0 ? requestedStart : (savedPosition ?? 0);
+  const startAt = savedPosition ?? requestedStart;
   keepPositionSaved(videoId, video, () => leadingMediaElement());
   const dashWaitMs = catalog.dashAvailableAtMs - Date.now();
   if (catalog.hlsManifestUrl !== null && dashWaitMs > HLS_BRIDGE_MIN_WAIT_MS) {

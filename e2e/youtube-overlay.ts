@@ -185,6 +185,13 @@ async function checkResumeAfterReload(page: Page): Promise<void> {
     resumed.currentTime >= pausedAt && resumed.currentTime - pausedAt < 5,
     `a reload resumes where the video was paused (${pausedAt.toFixed(1)}s -> ${resumed.currentTime.toFixed(1)}s)`,
   );
+  await page.goto(`https://www.youtube.com/watch?v=${BIG_BUCK_BUNNY}&t=57s`);
+  await waitForPlayback(page, BIG_BUCK_BUNNY);
+  const withYoutubeTimestamp = await readOverlayState(page);
+  expectThat(
+    withYoutubeTimestamp.currentTime >= pausedAt && withYoutubeTimestamp.currentTime - pausedAt < 5,
+    `Veski's own position wins over the t YouTube puts in the URL (${withYoutubeTimestamp.currentTime.toFixed(1)}s)`,
+  );
 }
 
 async function checkTheaterMode(page: Page): Promise<void> {

@@ -25,6 +25,8 @@ Ouvre une vidéo comme d'hab sur youtube.com. Veski récupère les flux avec [yt
 
 Le reste de la page bouge pas : commentaires, recommandations, playlist. Un clic sur un horodatage dans les commentaires fait sauter la vidéo au bon moment, le bouton suivant passe à la vidéo d'après, et à la fin Veski enchaîne comme YouTube quand t'as la lecture auto ou une playlist.
 
+Si t'as [SponsorBlock](https://github.com/ajayyy/SponsorBlock), il marche aussi sous Veski : les passages sponsorisés sont sautés avec tes réglages à toi, et leurs couleurs s'affichent sur la barre de progression. Seul le saut automatique passe, le bouton « Passer » de SponsorBlock reste caché avec le lecteur de YouTube.
+
 | Touche             | Ce que ça fait                                                |
 | ------------------ | ------------------------------------------------------------- |
 | `k` ou `Espace`    | Lecture ou pause                                              |
@@ -39,11 +41,11 @@ Le reste de la page bouge pas : commentaires, recommandations, playlist. Un clic
 
 ## 📺 Ton historique continue de marcher
 
-Comme le lecteur de YouTube tourne en silence sous Veski et suit ta position (pause, saut, vitesse), YouTube voit que tu regardes. Les vidéos arrivent dans ton historique, la barre rouge « déjà vu » s'affiche sur les miniatures, et quand tu reviens sur une vidéo commencée, Veski reprend là où tu l'avais laissée.
+Comme le lecteur de YouTube tourne en silence sous Veski et suit ta position (pause, saut, vitesse), YouTube voit que tu regardes. Les vidéos arrivent dans ton historique, la barre rouge « déjà vu » s'affiche sur les miniatures, et Veski retient aussi où t'en es dans chaque vidéo : si tu recharges la page ou que tu reviens dessus plus tard, elle reprend pile là où tu l'avais laissée.
 
 ## ⚡ Ça démarre tout de suite
 
-YouTube impose quelques secondes d'attente avant de laisser lire une vidéo qu'on vient de demander. Du coup Veski s'en occupe avant ton clic : les miniatures qui restent un peu à l'écran se préparent en fond, celle que tu survoles passe devant, et sur une page de vidéo, la suivante est déjà prête. Quand tu cliques sur une vidéo préparée, elle démarre en à peu près une seconde. Sinon, t'as la miniature et le rond de chargement tout de suite, le temps que ça arrive.
+YouTube impose quelques secondes d'attente avant de laisser lire une vidéo qu'on vient de demander. Du coup Veski s'en occupe avant ton clic : les miniatures qui restent un peu à l'écran se préparent en fond, celle que tu survoles passe devant, et sur une page de vidéo, la suivante est déjà prête. Quand tu cliques sur une vidéo préparée, elle démarre en à peu près une seconde. Sinon, Veski la lance d'abord sur un autre flux de YouTube, lisible tout de suite, et elle démarre en trois secondes environ, puis il passe sur le flux habituel dès qu'il est dispo. Dans tous les cas, le lecteur de YouTube s'affiche jamais.
 
 ## ⚙️ Qualité, vitesse et sous-titres
 
@@ -96,11 +98,13 @@ Le plus important, c'est yt-dlp : YouTube change souvent ses protections, et un 
 
 Rien ne passe par un serveur à moi. yt-dlp contacte YouTube depuis ta machine, exactement comme le site le ferait, et les vidéos passent par le serveur local avant d'arriver dans le lecteur. Avec le préchargement, YouTube voit aussi passer les vidéos affichées ou survolées, pas seulement celles que tu ouvres (30 par minute au plus). Et comme son lecteur tourne en silence sous Veski, il enregistre ce que tu regardes comme d'habitude.
 
+Avec SponsorBlock, Veski demande les passages à son API comme SponsorBlock le fait lui-même : il envoie seulement les 4 premiers caractères d'une empreinte de l'identifiant de la vidéo, du coup l'API sait pas laquelle tu regardes.
+
 Quand YouTube demande de prouver qu'on n'est pas un robot, yt-dlp réessaie avec ta session YouTube de Chrome. Les cookies sont lus en local via KWallet et partent seulement vers YouTube, comme quand ton navigateur charge la page. Une copie reste 30 minutes dans `/run/user/<ton uid>/veski/`, un dossier en mémoire qui n'est lisible que par toi et qui se vide quand tu te déconnectes. Le reste ne touche pas ton disque : les infos des vidéos restent en mémoire et partent quand le serveur s'arrête.
 
 Sur Twitch, rien ne passe par le serveur local. Quand une pub arrive, Veski demande à Twitch une autre version du live sans ta session, comme un visiteur pas connecté, et rien n'est gardé.
 
-L'extension garde juste ton volume et ta langue de sous-titres, dans le stockage local de Chrome.
+L'extension garde juste ton volume, ta langue de sous-titres et où t'en es dans tes 200 dernières vidéos, dans le stockage local de Chrome.
 
 ## 🤔 Si ça coince
 

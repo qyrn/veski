@@ -8,8 +8,14 @@ import type { UpstreamSubtitle } from "./youtube-subtitles.ts";
 import { fetchVideoJson } from "./yt-dlp-runner.ts";
 
 const EXPIRY_SAFETY_MARGIN_MS = 10 * 60 * 1000;
+export const BEST_AUDIO_FORMAT_ID = "best-audio";
 
 type ResolvedInfo = ParsedVideoInfo | ParsedLiveInfo;
+
+export interface CatalogInfo {
+  info: ResolvedInfo;
+  streamsSigned: boolean;
+}
 
 interface CachedVideoInfo {
   info: ResolvedInfo;
@@ -18,6 +24,7 @@ interface CachedVideoInfo {
 
 const cachedInfoByVideoId = new Map<string, CachedVideoInfo>();
 const pendingResolutionByVideoId = new Map<string, Promise<ResolvedInfo>>();
+const pendingUnsignedByVideoId = new Map<string, Promise<ResolvedInfo>>();
 
 function earliestExpiry(info: ResolvedInfo): number {
   if (info.kind === "live") return info.expiresAtMs;
@@ -32,7 +39,7 @@ function dropExpiredEntries(nowMs: number): void {
 }
 
 async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
-  const info = parseVideoInfo(await fetchVideoJson(videoId));
+  const info = parseVideoInfo(await fetchVideoJson(videoId, { signStreams: true }));
   const nowMs = Date.now();
   dropExpiredEntries(nowMs);
   cachedInfoByVideoId.set(videoId, {
@@ -42,10 +49,13 @@ async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
   return info;
 }
 
-export function isResolvedOrPending(videoId: string): boolean {
+function hasFreshInfo(videoId: string): boolean {
   const cached = cachedInfoByVideoId.get(videoId);
-  const fresh = cached !== undefined && cached.validUntilMs > Date.now();
-  return fresh || pendingResolutionByVideoId.has(videoId);
+  return cached !== undefined && cached.validUntilMs > Date.now();
+}
+
+export function isResolvedOrPending(videoId: string): boolean {
+  return hasFreshInfo(videoId) || pendingResolutionByVideoId.has(videoId);
 }
 
 export async function resolveVideo(
@@ -63,6 +73,30 @@ export async function resolveVideo(
   return resolution;
 }
 
+function resolveWithoutSignatures(videoId: string): Promise<ResolvedInfo> {
+  const pending = pendingUnsignedByVideoId.get(videoId);
+  if (pending !== undefined) return pending;
+  const resolution = fetchVideoJson(videoId, { signStreams: false })
+    .then(parseVideoInfo)
+    .finally(() => pendingUnsignedByVideoId.delete(videoId));
+  pendingUnsignedByVideoId.set(videoId, resolution);
+  return resolution;
+}
+
+export async function resolveCatalogInfo(videoId: string): Promise<CatalogInfo> {
+  const signed = resolveVideo(videoId).then((info) => ({ info, streamsSigned: true }));
+  if (hasFreshInfo(videoId)) return signed;
+  const unsigned = resolveWithoutSignatures(videoId).then((info) => ({
+    info,
+    streamsSigned: false,
+  }));
+  try {
+    return await Promise.any([signed, unsigned]);
+  } catch {
+    return signed;
+  }
+}
+
 async function resolveRecordedVideo(
   videoId: string,
   options: { bypassCache: boolean },
@@ -78,9 +112,10 @@ export async function resolveFormat(
   options: { bypassCache: boolean },
 ): Promise<UpstreamFormat> {
   const info = await resolveRecordedVideo(videoId, options);
-  const format = [...info.videoFormats, info.audioFormat].find(
-    (candidate) => candidate.formatId === formatId,
-  );
+  const format =
+    formatId === BEST_AUDIO_FORMAT_ID
+      ? info.audioFormat
+      : info.videoFormats.find((candidate) => candidate.formatId === formatId);
   if (format === undefined) throw new Error(`format ${formatId} vanished from ${videoId}`);
   return format;
 }

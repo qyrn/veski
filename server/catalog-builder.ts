@@ -1,14 +1,14 @@
 import type { LiveCatalog, StreamCatalog } from "../lib/stream-catalog.ts";
 import { registerStream } from "./stream-registry.ts";
-import type { ParsedLiveInfo, ParsedVideoInfo, UpstreamFormat } from "./youtube-formats.ts";
+import { BEST_AUDIO_FORMAT_ID, type CatalogInfo } from "./youtube-resolver.ts";
 
-function streamPathFor(videoId: string, format: UpstreamFormat): string {
-  return `/stream/${registerStream({ videoId, formatId: format.formatId })}`;
+function streamPathFor(videoId: string, formatId: string): string {
+  return `/stream/${registerStream({ videoId, formatId })}`;
 }
 
 export function buildStreamCatalog(
   videoId: string,
-  info: ParsedVideoInfo | ParsedLiveInfo,
+  { info, streamsSigned }: CatalogInfo,
 ): StreamCatalog | LiveCatalog {
   if (info.kind === "live") {
     return {
@@ -23,7 +23,7 @@ export function buildStreamCatalog(
     title: info.title,
     thumbnailUrl: info.thumbnailUrl,
     videoOptions: info.videoFormats.map((format) => ({
-      streamPath: streamPathFor(videoId, format),
+      streamPath: streamPathFor(videoId, format.formatId),
       mimeType: format.mimeType,
       codec: format.codec,
       width: format.width,
@@ -32,15 +32,17 @@ export function buildStreamCatalog(
       bitrate: format.bitrate,
     })),
     audio: {
-      streamPath: streamPathFor(videoId, info.audioFormat),
+      streamPath: streamPathFor(videoId, BEST_AUDIO_FORMAT_ID),
       mimeType: info.audioFormat.mimeType,
       codec: info.audioFormat.codec,
     },
     hlsManifestUrl: info.hlsManifestUrl,
-    dashAvailableAtMs: Math.max(
-      info.audioFormat.availableAtMs,
-      ...info.videoFormats.map((format) => format.availableAtMs),
-    ),
+    dashAvailableAtMs: streamsSigned
+      ? Math.max(
+          info.audioFormat.availableAtMs,
+          ...info.videoFormats.map((format) => format.availableAtMs),
+        )
+      : null,
     subtitles: info.subtitles.map((subtitle) => ({
       subtitlePath: `/subtitle/${registerStream({ videoId, formatId: subtitle.trackId })}`,
       languageCode: subtitle.languageCode,

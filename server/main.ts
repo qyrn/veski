@@ -8,7 +8,7 @@ import { prefetchVideo } from "./prefetch-queue.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
 import { serveSubtitle } from "./subtitle-proxy.ts";
-import { isResolvedOrPending, resolveVideo } from "./youtube-resolver.ts";
+import { isResolvedOrPending, resolveCatalogInfo } from "./youtube-resolver.ts";
 
 const EXTENSION_ORIGIN_PREFIX = "chrome-extension://";
 const TOKEN_PATH_PATTERN = /^\/(stream|subtitle)\/([0-9a-f]{32})$/;
@@ -57,11 +57,11 @@ async function handleResolve(
   try {
     const startedAt = Date.now();
     const wasReady = isResolvedOrPending(videoId);
-    const info = await resolveVideo(videoId);
+    const catalogInfo = await resolveCatalogInfo(videoId);
     console.log(
-      `resolve ${videoId} ${wasReady ? "prefetched" : "cold"} ${Date.now() - startedAt}ms`,
+      `resolve ${videoId} ${wasReady ? "prefetched" : "cold"} ${Date.now() - startedAt}ms${catalogInfo.streamsSigned ? "" : " unsigned"}`,
     );
-    sendJson(response, 200, buildStreamCatalog(videoId, info));
+    sendJson(response, 200, buildStreamCatalog(videoId, catalogInfo));
   } catch (error) {
     console.error(`resolve ${videoId} failed:`, error);
     sendJson(response, 502, { error: "resolution failed", kind: classifyResolveFailure(error) });

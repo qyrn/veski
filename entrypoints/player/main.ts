@@ -69,6 +69,7 @@ const LIVE_STARTING_BANDWIDTH = 8_000_000;
 const STATE_REPORT_INTERVAL_MS = 1000;
 const RESUME_ONLY_BEFORE_SECONDS = 5;
 const HLS_BRIDGE_MIN_WAIT_MS = 500;
+const UNKNOWN_DASH_WAIT_MS = 30_000;
 
 const reportFailure = (kind: FailureKind, detail: string): void =>
   notifyPage({ type: "veski:failed", kind, detail });
@@ -185,7 +186,10 @@ async function startPlayback(): Promise<void> {
   acceptsYoutubeResume = requestedStart === 0 && savedPosition === null;
   const startAt = savedPosition ?? requestedStart;
   keepPositionSaved(videoId, video, () => leadingMediaElement());
-  const dashWaitMs = catalog.dashAvailableAtMs - Date.now();
+  const dashWaitMs =
+    catalog.dashAvailableAtMs === null
+      ? UNKNOWN_DASH_WAIT_MS
+      : catalog.dashAvailableAtMs - Date.now();
   if (catalog.hlsManifestUrl !== null && dashWaitMs > HLS_BRIDGE_MIN_WAIT_MS) {
     hlsBridge = await startHlsBridge(
       video,

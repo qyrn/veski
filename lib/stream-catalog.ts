@@ -50,7 +50,7 @@ export interface StreamCatalog {
   videoOptions: VideoStreamOption[];
   audio: AudioStreamOption;
   hlsManifestUrl: string | null;
-  dashAvailableAtMs: number;
+  dashAvailableAtMs: number | null;
   subtitles: SubtitleOption[];
   chapters: Chapter[];
   storyboard: Storyboard | null;

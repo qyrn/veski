@@ -1,10 +1,11 @@
 const COVER_ATTRIBUTE = "data-veski-cover";
 
 const COVER_STYLE = `
-html[${COVER_ATTRIBUTE}] #movie_player {
+html[${COVER_ATTRIBUTE}] .html5-video-player {
   background: #000 !important;
 }
-html[${COVER_ATTRIBUTE}] #movie_player > * {
+html[${COVER_ATTRIBUTE}] .html5-video-player > *,
+html[${COVER_ATTRIBUTE}] #video-preview {
   opacity: 0 !important;
   pointer-events: none !important;
 }

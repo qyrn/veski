@@ -27,17 +27,29 @@ Le reste de la page bouge pas : commentaires, recommandations, playlist. Un clic
 
 Si t'as [SponsorBlock](https://github.com/ajayyy/SponsorBlock), il marche aussi sous Veski : les passages sponsorisés sont sautés avec tes réglages à toi, et leurs couleurs s'affichent sur la barre de progression. Seul le saut automatique passe, le bouton « Passer » de SponsorBlock reste caché avec le lecteur de YouTube.
 
-| Touche             | Ce que ça fait                                                |
-| ------------------ | ------------------------------------------------------------- |
-| `k` ou `Espace`    | Lecture ou pause                                              |
-| `j` / `l`          | Reculer ou avancer de 10 secondes                             |
-| `←` / `→`          | Reculer ou avancer de 5 secondes                              |
-| `m`                | Couper ou remettre le son                                     |
-| `c`                | Activer ou couper les sous-titres                             |
-| `f` ou double-clic | Plein écran                                                   |
-| `t`                | Mode cinéma de YouTube                                        |
-| `0` à `9`          | Sauter à 0 %, 10 %… 90 % de la vidéo                          |
-| `↑` / `↓`          | Monter ou baisser le volume, quand le lecteur est sélectionné |
+Les raccourcis sont ceux du lecteur de YouTube, tous :
+
+| Touche             | Ce que ça fait                                                  |
+| ------------------ | --------------------------------------------------------------- |
+| `k` ou `Espace`    | Lecture ou pause                                                |
+| `j` / `l`          | Reculer ou avancer de 10 secondes                               |
+| `←` / `→`          | Reculer ou avancer de 5 secondes                                |
+| `0` à `9`          | Sauter à 0 %, 10 %… 90 % de la vidéo, sans `Maj` même en AZERTY |
+| `Début` / `Fin`    | Revenir au début ou aller à la fin                              |
+| `,` / `.`          | Image précédente ou suivante, la vidéo se met en pause          |
+| `<` / `>`          | Ralentir ou accélérer                                           |
+| `Ctrl` + `←` / `→` | Chapitre précédent ou suivant                                   |
+| `Maj+N` / `Maj+P`  | Vidéo suivante, ou précédente dans une playlist                 |
+| `m`                | Couper ou remettre le son                                       |
+| `↑` / `↓`          | Monter ou baisser le volume, quand le lecteur est sélectionné   |
+| `c`                | Activer ou couper les sous-titres                               |
+| `+` / `-`          | Grossir ou réduire les sous-titres                              |
+| `o` / `w`          | Changer l'opacité du texte ou du fond des sous-titres           |
+| `f` ou double-clic | Plein écran                                                     |
+| `t`                | Mode cinéma de YouTube                                          |
+| `/`                | Aller dans la barre de recherche                                |
+
+Les touches multimédia du clavier marchent aussi : lecture, pause, suivante et précédente.
 
 ## 📺 Ton historique continue de marcher
 

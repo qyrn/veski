@@ -56,6 +56,19 @@ async function checkKeyboard(page: Page): Promise<void> {
   await pressKey(page, "m", 200);
 }
 
+async function checkSpeedFrameAndHomeKeys(page: Page): Promise<void> {
+  await pressKey(page, ">");
+  const faster = await readOverlayState(page);
+  expectThat(faster.playbackRates[0] === 1.25, "the > key speeds up to 1.25");
+  await pressKey(page, "<");
+  expectThat((await readOverlayState(page)).playbackRates[0] === 1, "the < key slows back down");
+  await pressKey(page, "Home");
+  expectThat((await readOverlayState(page)).currentTime < 3, "the Home key goes back to the start");
+  await pressKey(page, ".");
+  expectThat((await readOverlayState(page)).paused, "the . key steps one frame and pauses");
+  await pressKey(page, "k");
+}
+
 async function checkSponsorBlockSkip(page: Page): Promise<void> {
   const start = await readOverlayState(page);
   const skip = { from: start.currentTime + 1.5, to: start.currentTime + 40 };
@@ -330,6 +343,7 @@ try {
   await checkKeyboard(page);
   await checkSponsorBlockSkip(page);
   await checkSponsorBlockBar(page);
+  await checkSpeedFrameAndHomeKeys(page);
   await checkQualityAndSpeed(page);
   await checkFarSeek(page);
   await checkResumeAfterReload(page);

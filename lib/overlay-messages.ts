@@ -1,33 +1,11 @@
 import { type FailureKind, isFailureKind } from "./playback-failure.ts";
+import { isPlayerShortcut, type PlayerShortcut } from "./player-shortcuts.ts";
 import { isSponsorBlockSegment, type SponsorBlockSegment } from "./sponsorblock-segments.ts";
 
 export const YOUTUBE_ORIGIN = "https://www.youtube.com";
 
-export const FORWARDED_PLAYER_KEYS = [
-  "k",
-  " ",
-  "j",
-  "l",
-  "ArrowLeft",
-  "ArrowRight",
-  "m",
-  "c",
-  "0",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-] as const;
-
-export type ForwardedPlayerKey = (typeof FORWARDED_PLAYER_KEYS)[number];
-
 export type PageToPlayerMessage =
-  | { type: "veski:key"; key: ForwardedPlayerKey }
+  | { type: "veski:shortcut"; shortcut: PlayerShortcut }
   | { type: "veski:seek"; seconds: number }
   | { type: "veski:resume"; seconds: number }
   | { type: "veski:skip"; from: number; to: number }
@@ -38,11 +16,9 @@ export type PlayerToPageMessage =
   | { type: "veski:state"; time: number; paused: boolean; rate: number; live: boolean }
   | { type: "veski:next" }
   | { type: "veski:theater" }
+  | { type: "veski:previous" }
+  | { type: "veski:search" }
   | { type: "veski:failed"; kind: FailureKind; detail: string };
-
-export function isForwardedPlayerKey(key: string): key is ForwardedPlayerKey {
-  return FORWARDED_PLAYER_KEYS.some((forwardedKey) => forwardedKey === key);
-}
 
 function readField(data: unknown, field: string): unknown {
   return typeof data === "object" && data !== null && field in data
@@ -55,10 +31,7 @@ const isPlaybackPosition = (value: unknown): value is number =>
 
 export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessage {
   const type = readField(data, "type");
-  if (type === "veski:key") {
-    const key = readField(data, "key");
-    return typeof key === "string" && isForwardedPlayerKey(key);
-  }
+  if (type === "veski:shortcut") return isPlayerShortcut(readField(data, "shortcut"));
   if (type === "veski:seek" || type === "veski:resume") {
     return isPlaybackPosition(readField(data, "seconds"));
   }
@@ -87,5 +60,7 @@ export function isPlayerToPageMessage(data: unknown): data is PlayerToPageMessag
   if (type === "veski:failed") {
     return isFailureKind(readField(data, "kind")) && typeof readField(data, "detail") === "string";
   }
-  return type === "veski:ended" || type === "veski:next" || type === "veski:theater";
+  return ["veski:ended", "veski:next", "veski:theater", "veski:previous", "veski:search"].includes(
+    String(type),
+  );
 }

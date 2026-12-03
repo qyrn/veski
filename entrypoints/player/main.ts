@@ -1,12 +1,10 @@
 import {
-  type ForwardedPlayerKey,
-  isForwardedPlayerKey,
   isPageToPlayerMessage,
   type PlayerToPageMessage,
   YOUTUBE_ORIGIN,
 } from "../../lib/overlay-messages.ts";
 import { type FailureKind, isFailureKind } from "../../lib/playback-failure.ts";
-import { applyPlayerKey, changeVolume } from "../../lib/player-keys.ts";
+import { shortcutForKey } from "../../lib/player-shortcuts.ts";
 import { keepPositionSaved, readSavedPosition } from "../../lib/position-memory.ts";
 import { pickPreferredLevel, type QualityLevel, qualityLevels } from "../../lib/quality-levels.ts";
 import { readPreferredQuality, savePreferredQuality } from "../../lib/quality-memory.ts";
@@ -28,7 +26,9 @@ import { type ControlBar, mountControlBar } from "./control-bar.ts";
 import { requireElement } from "./dom.ts";
 import { swapSourceBehindFrozenFrame } from "./frozen-frame.ts";
 import { type HlsBridge, startHlsBridge } from "./hls-bridge.ts";
+import { bindMediaKeys } from "./media-keys.ts";
 import { mountSettingsMenu } from "./settings-menu.ts";
+import { createShortcutRunner } from "./shortcut-runner.ts";
 import { mountSubtitles, type SubtitleControl } from "./subtitles.ts";
 
 function notifyPage(message: PlayerToPageMessage): void {
@@ -80,6 +80,7 @@ let pendingSkip: RelayedSkip | null = null;
 let acceptsYoutubeResume = false;
 let hlsBridge: HlsBridge | null = null;
 let dashAudioPath: string | null = null;
+let chapterStarts: readonly number[] = [];
 
 const controls: ControlBar = mountControlBar(video, {
   onNext: () => notifyPage({ type: "veski:next" }),
@@ -87,11 +88,14 @@ const controls: ControlBar = mountControlBar(video, {
   onControlsVisibilityChange: (visible) => subtitles?.setControlsVisible(visible),
 });
 
-function handlePlayerKey(key: ForwardedPlayerKey): void {
-  if (key === "k" || key === " ") controls.togglePlayback();
-  else if (key === "c") subtitles?.toggle();
-  else applyPlayerKey(video, key);
-}
+const runShortcut = createShortcutRunner({
+  video,
+  controls,
+  subtitles: () => subtitles,
+  chapterStarts: () => chapterStarts,
+  frameRate: () => currentVideoOption?.frameRate ?? null,
+  notifyPage,
+});
 
 function attachDashAudio(): void {
   if (dashAudioPath === null) return;
@@ -176,6 +180,7 @@ async function startPlayback(): Promise<void> {
   rememberVolume(video);
   subtitles = mountSubtitles(video, catalog.subtitles);
   controls.setSeekPreview(catalog.chapters, catalog.storyboard);
+  chapterStarts = catalog.chapters.map((chapter) => chapter.start);
   const levels = qualityLevels(rankedOptions);
   const preferredLevel = pickPreferredLevel(levels, readPreferredQuality());
   const startOption = preferredLevel?.option ?? bestOption;
@@ -227,8 +232,8 @@ function listenToPageMessages(): void {
     if (event.source !== window.parent || event.origin !== YOUTUBE_ORIGIN) return;
     if (!isPageToPlayerMessage(event.data)) return;
     switch (event.data.type) {
-      case "veski:key":
-        handlePlayerKey(event.data.key);
+      case "veski:shortcut":
+        runShortcut(event.data.shortcut);
         return;
       case "veski:seek":
         video.currentTime = event.data.seconds;
@@ -275,19 +280,10 @@ function listenToOwnKeys(): void {
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
       if (event.target instanceof HTMLInputElement) return;
-      if (event.key === "f") {
-        controls.toggleFullscreen();
-      } else if (event.key === "t") {
-        notifyPage({ type: "veski:theater" });
-      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-        changeVolume(video, event.key === "ArrowUp" ? 1 : -1);
-      } else if (isForwardedPlayerKey(event.key)) {
-        handlePlayerKey(event.key);
-      } else {
-        return;
-      }
+      const shortcut = shortcutForKey(event);
+      if (shortcut === null) return;
+      runShortcut(shortcut);
       event.preventDefault();
     },
     { capture: true },
@@ -313,6 +309,7 @@ audio.addEventListener("timeupdate", applyPendingSkip);
 shareStateWithYoutube();
 listenToPageMessages();
 listenToOwnKeys();
+bindMediaKeys(video, runShortcut);
 startPlayback().catch((error: unknown) => {
   const kind = error instanceof PlaybackFailure ? error.kind : "playback";
   reportFailure(kind, error instanceof Error ? error.message : String(error));

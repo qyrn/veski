@@ -39,6 +39,15 @@ export function goToNextVideo(): void {
   document.querySelector<HTMLElement>(".ytp-next-button")?.click();
 }
 
+export function goToPreviousVideo(): void {
+  if (!new URL(location.href).searchParams.has("list")) return;
+  document.querySelector<HTMLElement>(".ytp-prev-button")?.click();
+}
+
+export function focusSearchBox(): void {
+  document.querySelector<HTMLInputElement>('input[name="search_query"]')?.focus();
+}
+
 export function goToNextVideoIfYoutubeWould(): void {
   const autoplayEnabled =
     document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]') !== null;

@@ -4,18 +4,17 @@ import {
   sendBridgeCommand,
 } from "../lib/bridge-protocol.ts";
 import { showFallbackToast } from "../lib/fallback-toast.ts";
-import {
-  isForwardedPlayerKey,
-  isPlayerToPageMessage,
-  type PageToPlayerMessage,
-} from "../lib/overlay-messages.ts";
+import { isPlayerToPageMessage, type PageToPlayerMessage } from "../lib/overlay-messages.ts";
 import { pinFrameOver } from "../lib/overlay-placement.ts";
+import { isPageShortcut, shortcutForKey } from "../lib/player-shortcuts.ts";
 import { relaySponsorBlockSegments } from "../lib/sponsorblock-relay.ts";
 import { startVideoPrefetcher } from "../lib/video-prefetcher.ts";
 import {
   findWatchPagePlayer,
+  focusSearchBox,
   goToNextVideo,
   goToNextVideoIfYoutubeWould,
+  goToPreviousVideo,
   isEditableTarget,
   isYoutubeMainVideo,
   muteYoutubeMainVideo,
@@ -156,6 +155,12 @@ export default defineContentScript({
         case "veski:theater":
           toggleTheaterMode();
           return;
+        case "veski:previous":
+          goToPreviousVideo();
+          return;
+        case "veski:search":
+          focusSearchBox();
+          return;
       }
     });
 
@@ -173,17 +178,17 @@ export default defineContentScript({
     window.addEventListener(
       "keydown",
       (event) => {
-        if (activeOverlay === null || event.ctrlKey || event.altKey || event.metaKey) return;
-        if (isEditableTarget(event.target)) return;
-        if (event.key === "f") {
+        if (activeOverlay === null || isEditableTarget(event.target)) return;
+        const shortcut = shortcutForKey(event);
+        if (shortcut === null || isPageShortcut(shortcut)) return;
+        if (shortcut.action === "volume-step") return;
+        if (shortcut.action === "toggle-fullscreen") {
           const { frame } = activeOverlay;
           if (document.fullscreenElement === frame)
             document.exitFullscreen().catch(() => undefined);
           else frame.requestFullscreen().catch(() => undefined);
-        } else if (isForwardedPlayerKey(event.key)) {
-          postToPlayer({ type: "veski:key", key: event.key });
         } else {
-          return;
+          postToPlayer({ type: "veski:shortcut", shortcut });
         }
         event.preventDefault();
         event.stopImmediatePropagation();

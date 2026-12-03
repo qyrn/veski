@@ -125,8 +125,6 @@ video {
 }
 
 video::cue {
-  background: rgba(8, 8, 8, 0.75);
-  color: var(--veski-text);
   font-family: "Roboto", "Noto Sans", system-ui, sans-serif;
 }
 
@@ -421,6 +419,24 @@ video::cue {
 
 .bezel.is-flashing {
   animation: veski-bezel 0.5s ease-out;
+}
+
+.notice {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--veski-text);
+  font-size: 17px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.notice[hidden] {
+  display: none;
 }
 
 .control:focus-visible,

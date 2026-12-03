@@ -1,3 +1,4 @@
+import { PLAYBACK_SPEEDS } from "../../lib/playback-steps.ts";
 import type { QualityLevel } from "../../lib/quality-levels.ts";
 import { subtitleLabel } from "../../lib/subtitle-labels.ts";
 import { requireElement } from "./dom.ts";
@@ -9,8 +10,6 @@ export interface QualityControl {
   selectedLevel(): QualityLevel | null;
   select(level: QualityLevel | null): void;
 }
-
-const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 function speedLabel(speed: number): string {
   return speed === 1 ? "Normale" : String(speed).replace(".", ",");

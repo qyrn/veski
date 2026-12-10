@@ -32,6 +32,7 @@ import { bindPointerSpeedHold } from "./pointer-speed-hold.ts";
 import { mountSettingsMenu } from "./settings-menu.ts";
 import { createShortcutRunner } from "./shortcut-runner.ts";
 import { mountSubtitles, type SubtitleControl } from "./subtitles.ts";
+import { bindWheelVolume } from "./wheel-volume.ts";
 
 function notifyPage(message: PlayerToPageMessage): void {
   window.parent.postMessage(message, YOUTUBE_ORIGIN);
@@ -314,6 +315,11 @@ listenToPageMessages();
 listenToOwnKeys();
 bindMediaKeys(video, runShortcut);
 bindPointerSpeedHold(video, runShortcut);
+bindWheelVolume(
+  requireElement("player", HTMLElement),
+  requireElement("settings-menu", HTMLElement),
+  runShortcut,
+);
 startPlayback().catch((error: unknown) => {
   const kind = error instanceof PlaybackFailure ? error.kind : "playback";
   reportFailure(kind, error instanceof Error ? error.message : String(error));

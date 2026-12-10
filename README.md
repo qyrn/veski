@@ -32,12 +32,14 @@ Les raccourcis sont ceux du lecteur de YouTube, tous :
 | Touche             | Ce que ça fait                                                  |
 | ------------------ | --------------------------------------------------------------- |
 | `k` ou `Espace`    | Lecture ou pause                                                |
+| `Espace` maintenu  | Passe en 2x tant que t'appuies, pareil avec un clic maintenu    |
 | `j` / `l`          | Reculer ou avancer de 10 secondes                               |
 | `←` / `→`          | Reculer ou avancer de 5 secondes                                |
 | `0` à `9`          | Sauter à 0 %, 10 %… 90 % de la vidéo, sans `Maj` même en AZERTY |
 | `Début` / `Fin`    | Revenir au début ou aller à la fin                              |
 | `,` / `.`          | Image précédente ou suivante, la vidéo se met en pause          |
 | `<` / `>`          | Ralentir ou accélérer                                           |
+| Molette            | Monter ou baisser le son, la souris sur le lecteur              |
 | `Ctrl` + `←` / `→` | Chapitre précédent ou suivant                                   |
 | `Maj+N` / `Maj+P`  | Vidéo suivante, ou précédente dans une playlist                 |
 | `m`                | Couper ou remettre le son                                       |

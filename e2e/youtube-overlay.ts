@@ -59,10 +59,14 @@ async function checkKeyboard(page: Page): Promise<void> {
 async function checkWheelVolume(page: Page): Promise<void> {
   const readVolume = () =>
     playerFrame(page).evaluate(() => document.querySelector("video")?.volume ?? -1);
-  const box = await page.locator(OVERLAY_SELECTOR).boundingBox();
-  if (box === null) throw new Error("overlay not laid out");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const overlayBox = await page.locator(OVERLAY_SELECTOR).boundingBox();
+  if (overlayBox === null) throw new Error("overlay not laid out");
+  await page.mouse.move(overlayBox.x + overlayBox.width / 2, overlayBox.y + overlayBox.height / 2);
   const before = await readVolume();
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(200);
+  expectThat((await readVolume()) === before, "scrolling over the video leaves the volume alone");
+  await playerFrame(page).locator("#volume").hover();
   await page.mouse.wheel(0, 100);
   await page.waitForTimeout(200);
   const quieter = await readVolume();

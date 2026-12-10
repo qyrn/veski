@@ -315,11 +315,7 @@ listenToPageMessages();
 listenToOwnKeys();
 bindMediaKeys(video, runShortcut);
 bindPointerSpeedHold(video, runShortcut);
-bindWheelVolume(
-  requireElement("player", HTMLElement),
-  requireElement("settings-menu", HTMLElement),
-  runShortcut,
-);
+bindWheelVolume(requireElement("volume", HTMLElement), runShortcut);
 startPlayback().catch((error: unknown) => {
   const kind = error instanceof PlaybackFailure ? error.kind : "playback";
   reportFailure(kind, error instanceof Error ? error.message : String(error));

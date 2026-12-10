@@ -10,16 +10,14 @@ function wheelPixels(event: WheelEvent): number {
 }
 
 export function bindWheelVolume(
-  player: HTMLElement,
-  menu: HTMLElement,
+  volumeArea: HTMLElement,
   runShortcut: (shortcut: PlayerShortcut) => void,
 ): void {
   let pendingPixels = 0;
-  player.addEventListener(
+  volumeArea.addEventListener(
     "wheel",
     (event) => {
       if (event.ctrlKey || event.deltaY === 0) return;
-      if (event.target instanceof Node && menu.contains(event.target)) return;
       event.preventDefault();
       const pixels = wheelPixels(event);
       if (Math.sign(pixels) !== Math.sign(pendingPixels)) pendingPixels = 0;

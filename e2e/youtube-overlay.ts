@@ -74,6 +74,19 @@ async function checkWheelVolume(page: Page): Promise<void> {
   await page.mouse.wheel(0, -100);
   await page.waitForTimeout(200);
   expectThat((await readVolume()) === before, "scrolling up brings the volume back");
+  await playerFrame(page).locator("#volume-slider").focus();
+  await page.keyboard.down(" ");
+  await page.waitForTimeout(900);
+  expectThat(
+    (await readOverlayState(page)).playbackRates[0] === 2,
+    "holding space with the volume slider focused plays at 2x",
+  );
+  await page.keyboard.up(" ");
+  await page.waitForTimeout(300);
+  expectThat(
+    (await readOverlayState(page)).playbackRates[0] === 1,
+    "releasing space goes back to 1x",
+  );
 }
 
 async function checkSpeedFrameAndHomeKeys(page: Page): Promise<void> {

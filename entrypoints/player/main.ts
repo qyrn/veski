@@ -283,7 +283,6 @@ function listenToOwnKeys(): void {
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.target instanceof HTMLInputElement) return;
       const shortcut = shortcutForKey(event);
       if (shortcut === null) return;
       runShortcut(shortcut);
@@ -291,7 +290,7 @@ function listenToOwnKeys(): void {
     },
     { capture: true },
   );
-  listenToSpeedHoldKey((event) => !(event.target instanceof HTMLInputElement), runShortcut);
+  listenToSpeedHoldKey(() => true, runShortcut);
 }
 
 function reportMediaFailure(event: Event): void {

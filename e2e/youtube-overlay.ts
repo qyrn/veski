@@ -56,12 +56,43 @@ async function checkKeyboard(page: Page): Promise<void> {
   await pressKey(page, "m", 200);
 }
 
+async function checkWheelVolume(page: Page): Promise<void> {
+  const readVolume = () =>
+    playerFrame(page).evaluate(() => document.querySelector("video")?.volume ?? -1);
+  const box = await page.locator(OVERLAY_SELECTOR).boundingBox();
+  if (box === null) throw new Error("overlay not laid out");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const before = await readVolume();
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(200);
+  const quieter = await readVolume();
+  expectThat(quieter < before, "scrolling down over the player lowers the volume");
+  await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(200);
+  expectThat((await readVolume()) === before, "scrolling up brings the volume back");
+}
+
 async function checkSpeedFrameAndHomeKeys(page: Page): Promise<void> {
   await pressKey(page, ">");
   const faster = await readOverlayState(page);
   expectThat(faster.playbackRates[0] === 1.25, "the > key speeds up to 1.25");
   await pressKey(page, "<");
   expectThat((await readOverlayState(page)).playbackRates[0] === 1, "the < key slows back down");
+  await pressKey(page, " ");
+  expectThat((await readOverlayState(page)).paused, "a space tap pauses");
+  await pressKey(page, " ");
+  expectThat(!(await readOverlayState(page)).paused, "a space tap resumes");
+  await page.keyboard.down(" ");
+  await page.waitForTimeout(900);
+  expectThat((await readOverlayState(page)).playbackRates[0] === 2, "holding space plays at 2x");
+  await page.keyboard.up(" ");
+  await page.waitForTimeout(300);
+  const released = await readOverlayState(page);
+  expectThat(
+    released.playbackRates[0] === 1 && !released.paused,
+    "releasing space goes back to 1x and keeps playing",
+  );
+  await checkWheelVolume(page);
   await pressKey(page, "Home");
   expectThat((await readOverlayState(page)).currentTime < 3, "the Home key goes back to the start");
   await pressKey(page, ".");

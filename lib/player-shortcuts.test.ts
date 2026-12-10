@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isPlayerShortcut, type PressedKey, shortcutForKey } from "./player-shortcuts.ts";
+import {
+  isPlayerShortcut,
+  isSpeedHoldKey,
+  type PressedKey,
+  shortcutForKey,
+} from "./player-shortcuts.ts";
 
 function press(key: string, extra: Partial<PressedKey> = {}): PressedKey {
   return {
@@ -18,6 +23,13 @@ describe("player shortcuts", () => {
     expect(shortcutForKey(press("k"))).toEqual({ action: "toggle-play" });
     expect(shortcutForKey(press("K"))).toEqual({ action: "toggle-play" });
     expect(shortcutForKey(press("N", { shiftKey: true }))).toEqual({ action: "next-video" });
+  });
+
+  it("leaves space to press and hold, which plays on a tap and speeds up on a hold", () => {
+    expect(shortcutForKey(press(" "))).toBeNull();
+    expect(isSpeedHoldKey(press(" "))).toBe(true);
+    expect(isSpeedHoldKey(press(" ", { ctrlKey: true }))).toBe(false);
+    expect(isPlayerShortcut({ action: "speed-hold-start" })).toBe(true);
   });
 
   it("reads digits from the key position, so AZERTY works without shift", () => {

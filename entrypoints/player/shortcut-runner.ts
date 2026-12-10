@@ -21,13 +21,22 @@ interface ShortcutTargets {
   notifyPage(message: PlayerToPageMessage): void;
 }
 
+const HELD_SPEED = 2;
+
 function speedText(speed: number): string {
   return `${String(speed).replace(".", ",")}x`;
 }
 
+interface SpeedBeforeHold {
+  rate: number;
+  paused: boolean;
+}
+
 export function createShortcutRunner(targets: ShortcutTargets): (shortcut: PlayerShortcut) => void {
   const { video, controls } = targets;
-  const flashNotice = mountNotice();
+  const notice = mountNotice();
+  const flashNotice = notice.flash;
+  let speedBeforeHold: SpeedBeforeHold | null = null;
   const captionStyling = mountCaptionStyling();
   const seekTo = (seconds: number): void => {
     video.currentTime = clampedSeekTarget(seconds, 0, video.duration);
@@ -37,6 +46,20 @@ export function createShortcutRunner(targets: ShortcutTargets): (shortcut: Playe
     switch (shortcut.action) {
       case "toggle-play":
         controls.togglePlayback();
+        return;
+      case "speed-hold-start":
+        if (speedBeforeHold !== null) return;
+        speedBeforeHold = { rate: video.playbackRate, paused: video.paused };
+        video.playbackRate = HELD_SPEED;
+        if (video.paused) video.play().catch(() => undefined);
+        notice.pin(`${speedText(HELD_SPEED)} >>`);
+        return;
+      case "speed-hold-end":
+        if (speedBeforeHold === null) return;
+        video.playbackRate = speedBeforeHold.rate;
+        if (speedBeforeHold.paused) video.pause();
+        speedBeforeHold = null;
+        notice.unpin();
         return;
       case "seek-by":
         seekTo(video.currentTime + shortcut.seconds);

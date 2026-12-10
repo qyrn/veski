@@ -10,6 +10,7 @@ import { pickPreferredLevel, type QualityLevel, qualityLevels } from "../../lib/
 import { readPreferredQuality, savePreferredQuality } from "../../lib/quality-memory.ts";
 import { decideRelayedSkip, type RelayedSkip } from "../../lib/relayed-skip.ts";
 import { SERVER_ORIGIN } from "../../lib/server-address.ts";
+import { listenToSpeedHoldKey } from "../../lib/speed-hold-key.ts";
 import {
   isYoutubeVideoId,
   type LiveCatalog,
@@ -27,6 +28,7 @@ import { requireElement } from "./dom.ts";
 import { swapSourceBehindFrozenFrame } from "./frozen-frame.ts";
 import { type HlsBridge, startHlsBridge } from "./hls-bridge.ts";
 import { bindMediaKeys } from "./media-keys.ts";
+import { bindPointerSpeedHold } from "./pointer-speed-hold.ts";
 import { mountSettingsMenu } from "./settings-menu.ts";
 import { createShortcutRunner } from "./shortcut-runner.ts";
 import { mountSubtitles, type SubtitleControl } from "./subtitles.ts";
@@ -288,6 +290,7 @@ function listenToOwnKeys(): void {
     },
     { capture: true },
   );
+  listenToSpeedHoldKey((event) => !(event.target instanceof HTMLInputElement), runShortcut);
 }
 
 function reportMediaFailure(event: Event): void {
@@ -310,6 +313,7 @@ shareStateWithYoutube();
 listenToPageMessages();
 listenToOwnKeys();
 bindMediaKeys(video, runShortcut);
+bindPointerSpeedHold(video, runShortcut);
 startPlayback().catch((error: unknown) => {
   const kind = error instanceof PlaybackFailure ? error.kind : "playback";
   reportFailure(kind, error instanceof Error ? error.message : String(error));

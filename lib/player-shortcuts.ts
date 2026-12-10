@@ -2,6 +2,8 @@ export type Direction = 1 | -1;
 
 export type PlayerShortcut =
   | { action: "toggle-play" }
+  | { action: "speed-hold-start" }
+  | { action: "speed-hold-end" }
   | { action: "seek-by"; seconds: number }
   | { action: "seek-to-fraction"; fraction: number }
   | { action: "seek-to-end" }
@@ -52,6 +54,8 @@ const DIRECTED_ACTIONS: ReadonlySet<PlayerShortcutAction> = new Set([
 
 const PLAYER_SHORTCUT_ACTIONS: readonly PlayerShortcutAction[] = [
   "toggle-play",
+  "speed-hold-start",
+  "speed-hold-end",
   "seek-by",
   "seek-to-fraction",
   "seek-to-end",
@@ -100,7 +104,6 @@ function characterShortcut(key: string): PlayerShortcut | null {
   }
   switch (key.toLowerCase()) {
     case "k":
-    case " ":
       return { action: "toggle-play" };
     case "j":
       return { action: "seek-by", seconds: -LONG_SEEK_SECONDS };
@@ -138,6 +141,16 @@ function namedKeyShortcut(key: string): PlayerShortcut | null {
       return { action: "seek-to-end" };
   }
   return null;
+}
+
+export function isSpeedHoldKey(pressed: PressedKey): boolean {
+  return (
+    pressed.key === " " &&
+    !pressed.shiftKey &&
+    !pressed.ctrlKey &&
+    !pressed.altKey &&
+    !pressed.metaKey
+  );
 }
 
 export function shortcutForKey(pressed: PressedKey): PlayerShortcut | null {

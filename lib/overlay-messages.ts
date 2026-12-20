@@ -1,3 +1,4 @@
+import { isPlaybackOrder, type PlaybackOrder } from "./plasma-media-keys.ts";
 import { type FailureKind, isFailureKind } from "./playback-failure.ts";
 import { isPlayerShortcut, type PlayerShortcut } from "./player-shortcuts.ts";
 import { isSponsorBlockSegment, type SponsorBlockSegment } from "./sponsorblock-segments.ts";
@@ -6,6 +7,7 @@ export const YOUTUBE_ORIGIN = "https://www.youtube.com";
 
 export type PageToPlayerMessage =
   | { type: "veski:shortcut"; shortcut: PlayerShortcut }
+  | { type: "veski:playback-order"; order: PlaybackOrder }
   | { type: "veski:seek"; seconds: number }
   | { type: "veski:resume"; seconds: number }
   | { type: "veski:skip"; from: number; to: number }
@@ -32,6 +34,7 @@ const isPlaybackPosition = (value: unknown): value is number =>
 export function isPageToPlayerMessage(data: unknown): data is PageToPlayerMessage {
   const type = readField(data, "type");
   if (type === "veski:shortcut") return isPlayerShortcut(readField(data, "shortcut"));
+  if (type === "veski:playback-order") return isPlaybackOrder(readField(data, "order"));
   if (type === "veski:seek" || type === "veski:resume") {
     return isPlaybackPosition(readField(data, "seconds"));
   }

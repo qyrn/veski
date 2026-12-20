@@ -234,6 +234,8 @@ function applyPendingSkip(): void {
   pendingSkip = null;
 }
 
+const mediaKeys = bindMediaKeys(() => playback, runShortcut);
+
 function listenToPageMessages(): void {
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== YOUTUBE_ORIGIN) return;
@@ -241,6 +243,9 @@ function listenToPageMessages(): void {
     switch (event.data.type) {
       case "veski:shortcut":
         runShortcut(event.data.shortcut);
+        return;
+      case "veski:playback-order":
+        mediaKeys[event.data.order]();
         return;
       case "veski:seek":
         video.currentTime = event.data.seconds;
@@ -316,7 +321,6 @@ audio.addEventListener("timeupdate", applyPendingSkip);
 shareStateWithYoutube();
 listenToPageMessages();
 listenToOwnKeys();
-bindMediaKeys(() => playback, runShortcut);
 bindPointerSpeedHold(video, runShortcut);
 bindWheelVolume(requireElement("volume", HTMLElement), runShortcut);
 startPlayback().catch((error: unknown) => {

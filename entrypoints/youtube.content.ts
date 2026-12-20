@@ -6,6 +6,7 @@ import {
 import { showFallbackToast } from "../lib/fallback-toast.ts";
 import { isPlayerToPageMessage, type PageToPlayerMessage } from "../lib/overlay-messages.ts";
 import { pinFrameOver } from "../lib/overlay-placement.ts";
+import { interceptPlasmaMediaKeys } from "../lib/plasma-media-keys.ts";
 import { isPageShortcut, shortcutForKey } from "../lib/player-shortcuts.ts";
 import { listenToSpeedHoldKey } from "../lib/speed-hold-key.ts";
 import { relaySponsorBlockSegments } from "../lib/sponsorblock-relay.ts";
@@ -196,6 +197,12 @@ export default defineContentScript({
       },
       { capture: true },
     );
+
+    interceptPlasmaMediaKeys((order) => {
+      if (activeOverlay === null) return false;
+      postToPlayer({ type: "veski:playback-order", order });
+      return true;
+    });
 
     listenToSpeedHoldKey(
       (event) => activeOverlay !== null && !isEditableTarget(event.target),

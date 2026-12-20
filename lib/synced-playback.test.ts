@@ -51,12 +51,12 @@ class FakeDocument extends EventTarget {
 function playingPair() {
   const video = new FakeMediaElement();
   const audio = new FakeMediaElement();
-  const leadingElement = syncAudioToVideo(
+  const playback = syncAudioToVideo(
     video as unknown as HTMLVideoElement,
     audio as unknown as HTMLAudioElement,
   );
   video.play();
-  return { video, audio, leadingElement };
+  return { video, audio, playback, leadingElement: playback.leadingElement };
 }
 
 describe("syncAudioToVideo", () => {
@@ -174,5 +174,52 @@ describe("syncAudioToVideo", () => {
     fakeDocument.setVisibility("visible");
     expect(video.currentTime).toBe(10);
     expect(video.paused).toBe(true);
+  });
+
+  function pausedInHiddenTab() {
+    const pair = playingPair();
+    pair.video.advance(20);
+    pair.audio.advance(20);
+    pair.video.pause();
+    fakeDocument.setVisibility("hidden");
+    return pair;
+  }
+
+  it("plays only the audio when playback starts from a hidden tab", () => {
+    const { video, audio, playback } = pausedInHiddenTab();
+    playback.playInHiddenTab();
+    expect(audio.paused).toBe(false);
+    expect(video.paused).toBe(true);
+    expect(audio.currentTime).toBe(20);
+    expect(playback.leadingElement()).toBe(audio);
+  });
+
+  it("pauses and resumes the audio from a hidden tab without losing its position", () => {
+    const { audio, playback } = pausedInHiddenTab();
+    playback.playInHiddenTab();
+    audio.advance(5);
+    playback.pauseInHiddenTab();
+    expect(audio.paused).toBe(true);
+    playback.playInHiddenTab();
+    expect(audio.paused).toBe(false);
+    expect(audio.currentTime).toBe(25);
+  });
+
+  it("pauses the audio that kept playing after Chrome paused the video", () => {
+    const { video, audio, playback } = playingPair();
+    fakeDocument.visibilityState = "hidden";
+    video.pause();
+    playback.pauseInHiddenTab();
+    expect(audio.paused).toBe(true);
+  });
+
+  it("brings the video back next to the audio started from a hidden tab", () => {
+    const { video, audio, playback } = pausedInHiddenTab();
+    playback.playInHiddenTab();
+    audio.advance(30);
+    fakeDocument.setVisibility("visible");
+    expect(video.paused).toBe(false);
+    expect(video.currentTime).toBe(50.5);
+    expect(audio.paused).toBe(false);
   });
 });

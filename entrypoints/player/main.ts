@@ -17,7 +17,11 @@ import {
   type StreamCatalog,
   type VideoStreamOption,
 } from "../../lib/stream-catalog.ts";
-import { syncAudioToVideo } from "../../lib/synced-playback.ts";
+import {
+  playbackWithoutSeparateAudio,
+  type SyncedPlayback,
+  syncAudioToVideo,
+} from "../../lib/synced-playback.ts";
 import {
   probeWithMediaCapabilities,
   rankPlayableVideoOptions,
@@ -78,7 +82,7 @@ const reportFailure = (kind: FailureKind, detail: string): void =>
   notifyPage({ type: "veski:failed", kind, detail });
 
 let subtitles: SubtitleControl | null = null;
-let leadingMediaElement = (): HTMLMediaElement => video;
+let playback: SyncedPlayback = playbackWithoutSeparateAudio(video);
 let pendingSkip: RelayedSkip | null = null;
 let acceptsYoutubeResume = false;
 let hlsBridge: HlsBridge | null = null;
@@ -102,7 +106,7 @@ const runShortcut = createShortcutRunner({
 
 function attachDashAudio(): void {
   if (dashAudioPath === null) return;
-  leadingMediaElement = syncAudioToVideo(video, audio);
+  playback = syncAudioToVideo(video, audio);
   audio.src = `${SERVER_ORIGIN}${dashAudioPath}`;
   dashAudioPath = null;
 }
@@ -193,7 +197,7 @@ async function startPlayback(): Promise<void> {
   const savedPosition = readSavedPosition(localStorage, videoId);
   acceptsYoutubeResume = requestedStart === 0 && savedPosition === null;
   const startAt = savedPosition ?? requestedStart;
-  keepPositionSaved(videoId, video, () => leadingMediaElement());
+  keepPositionSaved(videoId, video, () => playback.leadingElement());
   const dashWaitMs =
     catalog.dashAvailableAtMs === null
       ? UNKNOWN_DASH_WAIT_MS
@@ -223,7 +227,7 @@ async function startPlayback(): Promise<void> {
 
 function applyPendingSkip(): void {
   if (pendingSkip === null) return;
-  const clock = leadingMediaElement();
+  const clock = playback.leadingElement();
   const decision = decideRelayedSkip(clock.currentTime, pendingSkip);
   if (decision === "wait") return;
   if (decision === "jump") clock.currentTime = pendingSkip.to;
@@ -259,7 +263,7 @@ function listenToPageMessages(): void {
 }
 
 function reportPlaybackState(): void {
-  const clock = leadingMediaElement();
+  const clock = playback.leadingElement();
   notifyPage({
     type: "veski:state",
     time: clock.currentTime,
@@ -312,7 +316,7 @@ audio.addEventListener("timeupdate", applyPendingSkip);
 shareStateWithYoutube();
 listenToPageMessages();
 listenToOwnKeys();
-bindMediaKeys(video, runShortcut);
+bindMediaKeys(() => playback, runShortcut);
 bindPointerSpeedHold(video, runShortcut);
 bindWheelVolume(requireElement("volume", HTMLElement), runShortcut);
 startPlayback().catch((error: unknown) => {

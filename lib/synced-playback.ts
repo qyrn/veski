@@ -14,10 +14,23 @@ interface CatchUp {
   holdTimer: number | undefined;
 }
 
-export function syncAudioToVideo(
-  video: HTMLVideoElement,
-  audio: HTMLAudioElement,
-): () => HTMLMediaElement {
+export interface SyncedPlayback {
+  leadingElement(): HTMLMediaElement;
+  playInHiddenTab(): void;
+  pauseInHiddenTab(): void;
+}
+
+export function playbackWithoutSeparateAudio(video: HTMLVideoElement): SyncedPlayback {
+  return {
+    leadingElement: () => video,
+    playInHiddenTab: () => {
+      video.play().catch(() => undefined);
+    },
+    pauseInHiddenTab: () => video.pause(),
+  };
+}
+
+export function syncAudioToVideo(video: HTMLVideoElement, audio: HTMLAudioElement): SyncedPlayback {
   audio.volume = video.volume;
   audio.muted = video.muted;
   audio.playbackRate = video.playbackRate;
@@ -235,5 +248,26 @@ export function syncAudioToVideo(
     target.addEventListener(eventName, listener);
   }
   window.setInterval(correctDrift, DRIFT_CHECK_INTERVAL_MS);
-  return () => (audioLeads || audioShouldLeadWhileHidden() ? audio : video);
+
+  return {
+    leadingElement: () => (audioLeads || audioShouldLeadWhileHidden() ? audio : video),
+    playInHiddenTab: () => {
+      if (!video.paused || video.ended) {
+        video.play().catch(() => undefined);
+        return;
+      }
+      cancelCatchUp();
+      videoPausedForAudio = false;
+      if (!audioLeads) snapAudioIfFarOff();
+      audioLeads = true;
+      audio.playbackRate = video.playbackRate;
+      audio.play().catch(() => undefined);
+    },
+    pauseInHiddenTab: () => {
+      cancelCatchUp();
+      videoPausedForAudio = false;
+      video.pause();
+      audio.pause();
+    },
+  };
 }

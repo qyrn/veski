@@ -1,6 +1,6 @@
 {
   "name": "veski",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Lit les vidéos YouTube sans pub en remplaçant le lecteur par le flux de yt-dlp",

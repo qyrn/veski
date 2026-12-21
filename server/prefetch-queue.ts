@@ -1,10 +1,11 @@
 import type { PrefetchPriority } from "../lib/prefetch-message.ts";
+import { botCheckIsRecent } from "./bot-check-window.ts";
 import { isResolvedOrPending, resolveVideo } from "./youtube-resolver.ts";
 
 const MAX_PARALLEL_PREFETCHES = 2;
 const MAX_PARALLEL_VISIBLE_PREFETCHES = 2;
 const MAX_QUEUED_PER_PRIORITY = 8;
-const MAX_PREFETCHES_PER_MINUTE = 30;
+const MAX_PREFETCHES_PER_MINUTE = 10;
 const ONE_MINUTE_MS = 60_000;
 
 const queues: Record<PrefetchPriority, string[]> = { intent: [], visible: [] };
@@ -39,7 +40,16 @@ function nextPriority(): PrefetchPriority | null {
   return visibleAllowed && queues.visible.length > 0 ? "visible" : null;
 }
 
+function dropQueuedPrefetches(): void {
+  queues.intent.length = 0;
+  queues.visible.length = 0;
+}
+
 function pump(): void {
+  if (botCheckIsRecent()) {
+    dropQueuedPrefetches();
+    return;
+  }
   for (let priority = nextPriority(); priority !== null; priority = nextPriority()) {
     const nowMs = Date.now();
     forgetOldStarts(nowMs);

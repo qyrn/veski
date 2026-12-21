@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { botCheckIsRecent, noteBotCheck } from "./bot-check-window.ts";
 import { jarIsFresh, runWithChromeSession } from "./cookie-jar.ts";
 import { isBotCheck } from "./failure-kind.ts";
 
@@ -7,21 +8,26 @@ const runFile = promisify(execFile);
 
 const YT_DLP_TIMEOUT_MS = 45_000;
 const YT_DLP_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
-const KEEP_USING_COOKIES_MS = 30 * 60 * 1000;
 
 const SKIP_SIGNATURES = ["--extractor-args", "youtube:player_skip=js"];
-
-let cookiesNeededUntilMs = 0;
 
 export interface ExtractionOptions {
   signStreams: boolean;
 }
 
-function dumpWithChromeSession(videoId: string, options: ExtractionOptions): Promise<unknown> {
-  return runWithChromeSession(
-    (cookieArguments) => runYtDlp(videoId, cookieArguments, options),
-    isBotCheck,
-  );
+async function dumpWithChromeSession(
+  videoId: string,
+  options: ExtractionOptions,
+): Promise<unknown> {
+  try {
+    return await runWithChromeSession(
+      (cookieArguments) => runYtDlp(videoId, cookieArguments, options),
+      isBotCheck,
+    );
+  } catch (error) {
+    if (isBotCheck(error)) noteBotCheck();
+    throw error;
+  }
 }
 
 async function runYtDlp(
@@ -49,7 +55,7 @@ export async function fetchVideoJson(
   videoId: string,
   options: ExtractionOptions,
 ): Promise<unknown> {
-  if (Date.now() < cookiesNeededUntilMs || (await jarIsFresh())) {
+  if (botCheckIsRecent() || (await jarIsFresh())) {
     return dumpWithChromeSession(videoId, options);
   }
   try {
@@ -57,7 +63,7 @@ export async function fetchVideoJson(
   } catch (error) {
     if (!isBotCheck(error)) throw error;
     console.warn(`bot check on ${videoId}, retrying with the Chrome session`);
-    cookiesNeededUntilMs = Date.now() + KEEP_USING_COOKIES_MS;
+    noteBotCheck();
     return dumpWithChromeSession(videoId, options);
   }
 }

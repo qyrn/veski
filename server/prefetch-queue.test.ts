@@ -11,6 +11,10 @@ vi.mock("./youtube-resolver.ts", () => ({
   },
 }));
 
+let botCheckRecent = false;
+
+vi.mock("./bot-check-window.ts", () => ({ botCheckIsRecent: () => botCheckRecent }));
+
 const videoId = (index: number): string => `video${String(index).padStart(6, "0")}`;
 
 async function finish(id: string): Promise<void> {
@@ -27,6 +31,7 @@ describe("prefetchVideo", () => {
     vi.resetModules();
     started.length = 0;
     finishers.clear();
+    botCheckRecent = false;
   });
 
   afterEach(() => {
@@ -72,14 +77,26 @@ describe("prefetchVideo", () => {
     expect(started).toHaveLength(10);
   });
 
-  it("starts at most thirty prefetches per minute", async () => {
+  it("drops waiting prefetches after a bot check and resumes once it is over", async () => {
+    const { prefetchVideo } = await import("./prefetch-queue.ts");
+    for (const index of [1, 2, 3]) prefetchVideo(videoId(index), "visible");
+    botCheckRecent = true;
+    await finishAllRunning();
+    prefetchVideo(videoId(4), "intent");
+    expect(started).toEqual([videoId(1), videoId(2)]);
+    botCheckRecent = false;
+    prefetchVideo(videoId(5), "intent");
+    expect(started).toEqual([videoId(1), videoId(2), videoId(5)]);
+  });
+
+  it("starts at most ten prefetches per minute", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { prefetchVideo } = await import("./prefetch-queue.ts");
     for (let index = 1; index <= 40; index += 1) {
       prefetchVideo(videoId(index), "intent");
       await finishAllRunning();
     }
-    expect(started).toHaveLength(30);
+    expect(started).toHaveLength(10);
     vi.setSystemTime(Date.now() + 61_000);
     prefetchVideo(videoId(41), "intent");
     expect(started).toContain(videoId(41));

@@ -6,7 +6,7 @@ const FAILURE_MESSAGES: Readonly<Record<FailureKind, string>> = {
   unavailable:
     "Impossible de lire cette vidéo de mon côté (privée, réservée aux adultes ou supprimée), du coup YouTube reprend la main.",
   blocked:
-    "YouTube me bloque en ce moment. Vérifie que t'es connecté à YouTube dans Chrome et que KWallet est ouvert, puis recharge la page.",
+    "YouTube me bloque un peu en ce moment, désolé. Attends quelques minutes puis recharge la page, et si ça dure, vérifie que t'es connecté à YouTube dans Chrome et que KWallet est ouvert.",
   extractor:
     "yt-dlp a pas réussi à lire cette vidéo, c'est souvent qu'il a besoin d'une mise à jour : lance « sudo pacman -Syu » puis recharge la page.",
   "server-down":

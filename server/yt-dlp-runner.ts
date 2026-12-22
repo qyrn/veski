@@ -51,6 +51,18 @@ async function runYtDlp(
   return JSON.parse(stdout);
 }
 
+export async function fetchVideoJsonWithoutAccount(
+  videoId: string,
+  options: ExtractionOptions,
+): Promise<unknown> {
+  try {
+    return await runYtDlp(videoId, [], options);
+  } catch (error) {
+    if (isBotCheck(error)) noteBotCheck();
+    throw error;
+  }
+}
+
 export async function fetchVideoJson(
   videoId: string,
   options: ExtractionOptions,
@@ -59,11 +71,10 @@ export async function fetchVideoJson(
     return dumpWithChromeSession(videoId, options);
   }
   try {
-    return await runYtDlp(videoId, [], options);
+    return await fetchVideoJsonWithoutAccount(videoId, options);
   } catch (error) {
     if (!isBotCheck(error)) throw error;
     console.warn(`bot check on ${videoId}, retrying with the Chrome session`);
-    noteBotCheck();
     return dumpWithChromeSession(videoId, options);
   }
 }

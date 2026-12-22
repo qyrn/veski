@@ -1,3 +1,5 @@
+import { setTimeout as wait } from "node:timers/promises";
+import { isBotCheck } from "./failure-kind.ts";
 import {
   type ParsedLiveInfo,
   type ParsedVideoInfo,
@@ -5,9 +7,10 @@ import {
   type UpstreamFormat,
 } from "./youtube-formats.ts";
 import type { UpstreamSubtitle } from "./youtube-subtitles.ts";
-import { fetchVideoJson } from "./yt-dlp-runner.ts";
+import { fetchVideoJson, fetchVideoJsonWithoutAccount } from "./yt-dlp-runner.ts";
 
 const EXPIRY_SAFETY_MARGIN_MS = 10 * 60 * 1000;
+const LAST_ATTEMPT_DELAY_MS = 5000;
 export const BEST_AUDIO_FORMAT_ID = "best-audio";
 
 type ResolvedInfo = ParsedVideoInfo | ParsedLiveInfo;
@@ -38,8 +41,8 @@ function dropExpiredEntries(nowMs: number): void {
   }
 }
 
-async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
-  const info = parseVideoInfo(await fetchVideoJson(videoId, { signStreams: true }));
+function parseAndCache(videoId: string, videoJson: unknown): ResolvedInfo {
+  const info = parseVideoInfo(videoJson);
   const nowMs = Date.now();
   dropExpiredEntries(nowMs);
   cachedInfoByVideoId.set(videoId, {
@@ -47,6 +50,17 @@ async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
     validUntilMs: earliestExpiry(info) - EXPIRY_SAFETY_MARGIN_MS,
   });
   return info;
+}
+
+async function runYtDlp(videoId: string): Promise<ResolvedInfo> {
+  return parseAndCache(videoId, await fetchVideoJson(videoId, { signStreams: true }));
+}
+
+async function runLastAttempt(videoId: string): Promise<ResolvedInfo> {
+  console.warn(`Chrome session refused on ${videoId}, last attempt without account`);
+  await wait(LAST_ATTEMPT_DELAY_MS);
+  const videoJson = await fetchVideoJsonWithoutAccount(videoId, { signStreams: true });
+  return parseAndCache(videoId, videoJson);
 }
 
 function hasFreshInfo(videoId: string): boolean {
@@ -58,6 +72,17 @@ export function isResolvedOrPending(videoId: string): boolean {
   return hasFreshInfo(videoId) || pendingResolutionByVideoId.has(videoId);
 }
 
+function joinOrStartResolution(
+  videoId: string,
+  start: (videoId: string) => Promise<ResolvedInfo>,
+): Promise<ResolvedInfo> {
+  const pending = pendingResolutionByVideoId.get(videoId);
+  if (pending !== undefined) return pending;
+  const resolution = start(videoId).finally(() => pendingResolutionByVideoId.delete(videoId));
+  pendingResolutionByVideoId.set(videoId, resolution);
+  return resolution;
+}
+
 export async function resolveVideo(
   videoId: string,
   { bypassCache }: { bypassCache: boolean } = { bypassCache: false },
@@ -66,11 +91,7 @@ export async function resolveVideo(
   if (!bypassCache && cached !== undefined && cached.validUntilMs > Date.now()) {
     return cached.info;
   }
-  const pending = pendingResolutionByVideoId.get(videoId);
-  if (pending !== undefined) return pending;
-  const resolution = runYtDlp(videoId).finally(() => pendingResolutionByVideoId.delete(videoId));
-  pendingResolutionByVideoId.set(videoId, resolution);
-  return resolution;
+  return joinOrStartResolution(videoId, runYtDlp);
 }
 
 function resolveWithoutSignatures(videoId: string): Promise<ResolvedInfo> {
@@ -93,7 +114,11 @@ export async function resolveCatalogInfo(videoId: string): Promise<CatalogInfo> 
   try {
     return await Promise.any([signed, unsigned]);
   } catch {
-    return signed;
+    return signed.catch(async (error: unknown) => {
+      if (!isBotCheck(error)) throw error;
+      const info = await joinOrStartResolution(videoId, runLastAttempt);
+      return { info, streamsSigned: true };
+    });
   }
 }
 

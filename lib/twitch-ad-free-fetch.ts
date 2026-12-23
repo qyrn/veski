@@ -19,8 +19,13 @@ type FetchFunction = typeof fetch;
 
 export type PlaylistOutcome = "twitch" | BackupPlayerType | "ad-cut" | "frozen" | "ad-shown";
 
-interface WatchedVariant {
+interface LiveSession {
   login: string;
+  playsBackup: boolean;
+}
+
+interface WatchedVariant {
+  session: LiveSession;
   variant: TwitchVariant;
 }
 
@@ -61,11 +66,13 @@ export function createAdFreeFetch(
   const note = (mediaUrl: string, watched: WatchedVariant, outcome: PlaylistOutcome): void => {
     if (lastOutcome.get(mediaUrl) === outcome) return;
     lastOutcome.set(mediaUrl, outcome);
-    report(`${watched.login} ${watched.variant.name ?? watched.variant.resolution} ${outcome}`);
+    report(
+      `${watched.session.login} ${watched.variant.name ?? watched.variant.resolution} ${outcome}`,
+    );
   };
 
   const backupKey = (watched: WatchedVariant, playerType: BackupPlayerType): string =>
-    `${watched.login}/${playerType}`;
+    `${watched.session.login}/${playerType}`;
 
   const backupStream = async (
     watched: WatchedVariant,
@@ -74,7 +81,7 @@ export function createAdFreeFetch(
     const key = backupKey(watched, playerType);
     const cached = await backupStreams.get(key)?.catch(() => null);
     if (cached !== undefined && cached !== null && cached.expiresAtMs > Date.now()) return cached;
-    const loading = fetchBackupStream(baseFetch, watched.login, playerType);
+    const loading = fetchBackupStream(baseFetch, watched.session.login, playerType);
     backupStreams.set(key, loading);
     return loading;
   };
@@ -94,23 +101,31 @@ export function createAdFreeFetch(
     return null;
   };
 
+  const twitchPlaylist = (mediaUrl: string, watched: WatchedVariant, original: string): string => {
+    note(mediaUrl, watched, "twitch");
+    lastPlayable.set(mediaUrl, original);
+    return original;
+  };
+
   const adFreePlaylist = async (
     mediaUrl: string,
     watched: WatchedVariant,
     original: string,
   ): Promise<string> => {
-    if (!hasAdSegments(original)) {
-      note(mediaUrl, watched, "twitch");
-      lastPlayable.set(mediaUrl, original);
-      return original;
+    const originalHasAd = hasAdSegments(original);
+    if (!originalHasAd && !watched.session.playsBackup) {
+      return twitchPlaylist(mediaUrl, watched, original);
     }
     for (const playerType of BACKUP_PLAYER_TYPES) {
       const backup = await backupPlaylist(watched, playerType);
       if (backup === null || hasAdSegments(backup)) continue;
+      watched.session.playsBackup = true;
       note(mediaUrl, watched, playerType);
       lastPlayable.set(mediaUrl, backup);
       return backup;
     }
+    watched.session.playsBackup = false;
+    if (!originalHasAd) return twitchPlaylist(mediaUrl, watched, original);
     const adCut = liveSegmentsAfterLastAd(original);
     if (adCut !== null) {
       note(mediaUrl, watched, "ad-cut");
@@ -139,8 +154,9 @@ export function createAdFreeFetch(
       lastPlayable.clear();
       lastOutcome.clear();
     }
+    const session: LiveSession = { login, playsBackup: false };
     for (const variant of parseTwitchMaster(master)) {
-      watchedVariants.set(variant.mediaUrl, { login, variant });
+      watchedVariants.set(variant.mediaUrl, { session, variant });
     }
   };
 

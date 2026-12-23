@@ -96,6 +96,38 @@ describe("createAdFreeFetch", () => {
     expect(gqlCalls).toEqual(["embed"]);
   });
 
+  it("stays on the backup once the ad is over, since Twitch renumbers its segments", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("embed"), playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    await nextPlaylist();
+    routes.set(SITE_MEDIA_URL, playlist("live"));
+    expect(await nextPlaylist()).toBe(playlist("live", "live"));
+    expect(reports).toEqual(["nix 1080p60 embed"]);
+  });
+
+  it("goes back to Twitch's playlist when the player reloads after the ad", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("embed"), playlist("live", "live"));
+    const adFreeFetch = createAdFreeFetch(fakeTwitch, () => undefined);
+    await adFreeFetch(SITE_MASTER_URL);
+    await adFreeFetch(SITE_MEDIA_URL);
+    routes.set(SITE_MEDIA_URL, playlist("live"));
+    await adFreeFetch(SITE_MASTER_URL);
+    expect(await (await adFreeFetch(SITE_MEDIA_URL)).text()).toBe(playlist("live"));
+  });
+
+  it("goes back to Twitch's playlist when every backup disappears after the ad", async () => {
+    routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
+    routes.set(backupMediaUrl("embed"), playlist("live", "live"));
+    const nextPlaylist = await openLive();
+    await nextPlaylist();
+    routes.set(SITE_MEDIA_URL, playlist("live"));
+    routes.delete(backupMediaUrl("embed"));
+    expect(await nextPlaylist()).toBe(playlist("live"));
+    expect(reports).toEqual(["nix 1080p60 embed", "nix 1080p60 twitch"]);
+  });
+
   it("tries popout then frontpage when embed has the ad too", async () => {
     routes.set(SITE_MEDIA_URL, playlist("Amazon|1", "live"));
     routes.set(backupMediaUrl("embed"), playlist("Amazon|1", "live"));

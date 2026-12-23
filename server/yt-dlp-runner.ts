@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { botCheckIsRecent, noteBotCheck } from "./bot-check-window.ts";
 import { jarIsFresh, runWithChromeSession } from "./cookie-jar.ts";
+import { environmentWithDesktop } from "./desktop-environment.ts";
 import { isBotCheck } from "./failure-kind.ts";
 
 const runFile = promisify(execFile);
@@ -46,7 +47,11 @@ async function runYtDlp(
       "--",
       `https://www.youtube.com/watch?v=${videoId}`,
     ],
-    { timeout: YT_DLP_TIMEOUT_MS, maxBuffer: YT_DLP_MAX_OUTPUT_BYTES },
+    {
+      timeout: YT_DLP_TIMEOUT_MS,
+      maxBuffer: YT_DLP_MAX_OUTPUT_BYTES,
+      env: await environmentWithDesktop(),
+    },
   );
   return JSON.parse(stdout);
 }

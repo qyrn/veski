@@ -1,3 +1,4 @@
+import { createMediaRetryBudget } from "../../lib/media-retry-budget.ts";
 import {
   isPageToPlayerMessage,
   type PlayerToPageMessage,
@@ -72,6 +73,9 @@ const video = requireElement("video", HTMLVideoElement);
 const audio = requireElement("audio", HTMLAudioElement);
 const frozenFrame = requireElement("frozen-frame", HTMLCanvasElement);
 let currentVideoOption: VideoStreamOption | null = null;
+let dashOptionAfterHls: VideoStreamOption | null = null;
+let playingBeforeError = false;
+const mediaRetryBudget = createMediaRetryBudget();
 const LIVE_STARTING_BANDWIDTH = 8_000_000;
 const STATE_REPORT_INTERVAL_MS = 1000;
 const RESUME_ONLY_BEFORE_SECONDS = 5;
@@ -80,6 +84,12 @@ const UNKNOWN_DASH_WAIT_MS = 30_000;
 
 const reportFailure = (kind: FailureKind, detail: string): void =>
   notifyPage({ type: "veski:failed", kind, detail });
+
+function logOnServer(detail: string): void {
+  const videoId = new URLSearchParams(location.search).get("v") ?? "";
+  const query = new URLSearchParams({ v: videoId, detail });
+  fetch(`${SERVER_ORIGIN}/playback-error?${query}`, { keepalive: true }).catch(() => undefined);
+}
 
 let subtitles: SubtitleControl | null = null;
 let playback: SyncedPlayback = playbackWithoutSeparateAudio(video);
@@ -158,7 +168,10 @@ async function playLiveStream(catalog: LiveCatalog): Promise<void> {
   rememberVolume(video);
   const hls = new Hls({ abrEwmaDefaultEstimate: LIVE_STARTING_BANDWIDTH });
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (data.fatal) reportFailure("playback", `live ${data.type}: ${data.details}`);
+    if (!data.fatal) return;
+    const detail = `live ${data.type}: ${data.details}`;
+    logOnServer(detail);
+    reportFailure("playback", detail);
   });
   hls.loadSource(catalog.manifestUrl);
   hls.attachMedia(video);
@@ -191,6 +204,7 @@ async function startPlayback(): Promise<void> {
   const levels = qualityLevels(rankedOptions);
   const preferredLevel = pickPreferredLevel(levels, readPreferredQuality());
   const startOption = preferredLevel?.option ?? bestOption;
+  dashOptionAfterHls = startOption;
   mountSettings(levels, preferredLevel, subtitles);
   dashAudioPath = catalog.audio.streamPath;
   const requestedStart = Number(parameters.get("t") ?? "0") || 0;
@@ -209,7 +223,7 @@ async function startPlayback(): Promise<void> {
       startAt,
       startOption,
       (detail) => {
-        console.warn(`veski leaves HLS for DASH: ${detail}`);
+        logOnServer(`leaves HLS for DASH: ${detail}`);
         playVideoOption(startOption);
       },
     );
@@ -302,19 +316,45 @@ function listenToOwnKeys(): void {
   listenToSpeedHoldKey(() => true, runShortcut);
 }
 
-function reportMediaFailure(event: Event): void {
-  const failedElement = event.currentTarget;
-  if (!(failedElement instanceof HTMLMediaElement)) return;
-  const videoDescription = currentVideoOption === null ? "hls" : describeOption(currentVideoOption);
-  const source = failedElement === video ? `video ${videoDescription}` : "audio";
-  reportFailure(
-    "playback",
-    `${source} error ${failedElement.error?.code}: ${failedElement.error?.message}`,
-  );
+function restartAudio(): void {
+  audio.load();
+  audio.currentTime = video.currentTime;
+  if (!video.paused) audio.play().catch(() => video.pause());
 }
 
-video.addEventListener("error", reportMediaFailure);
-audio.addEventListener("error", reportMediaFailure);
+function retryAfterMediaError(failedElement: HTMLMediaElement): boolean {
+  const option = currentVideoOption ?? dashOptionAfterHls;
+  if (option === null || !mediaRetryBudget.tryToSpend(Date.now())) return false;
+  if (failedElement === audio) {
+    restartAudio();
+    return true;
+  }
+  const shouldResume = playingBeforeError;
+  playVideoOption(option);
+  if (shouldResume) video.play().catch(() => undefined);
+  return true;
+}
+
+function handleMediaError(event: Event): void {
+  const failedElement = event.currentTarget;
+  if (!(failedElement instanceof HTMLMediaElement) || failedElement.error === null) return;
+  const videoDescription = currentVideoOption === null ? "hls" : describeOption(currentVideoOption);
+  const source = failedElement === video ? `video ${videoDescription}` : "audio";
+  const { code, message } = failedElement.error;
+  const detail = `${source} error ${code} at ${Math.round(video.currentTime)}s: ${message}`;
+  const retried = retryAfterMediaError(failedElement);
+  logOnServer(`${detail} (${retried ? "retried" : "gave up"})`);
+  if (!retried) reportFailure("playback", detail);
+}
+
+video.addEventListener("play", () => {
+  playingBeforeError = true;
+});
+video.addEventListener("pause", () => {
+  playingBeforeError = false;
+});
+video.addEventListener("error", handleMediaError);
+audio.addEventListener("error", handleMediaError);
 video.addEventListener("ended", () => notifyPage({ type: "veski:ended" }));
 video.addEventListener("timeupdate", applyPendingSkip);
 audio.addEventListener("timeupdate", applyPendingSkip);
@@ -325,5 +365,7 @@ bindPointerSpeedHold(video, runShortcut);
 bindWheelVolume(requireElement("volume", HTMLElement), runShortcut);
 startPlayback().catch((error: unknown) => {
   const kind = error instanceof PlaybackFailure ? error.kind : "playback";
-  reportFailure(kind, error instanceof Error ? error.message : String(error));
+  const detail = error instanceof Error ? error.message : String(error);
+  if (kind === "playback") logOnServer(detail);
+  reportFailure(kind, detail);
 });

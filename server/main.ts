@@ -4,6 +4,7 @@ import { SERVER_HOST, SERVER_PORT } from "../lib/server-address.ts";
 import { isYoutubeVideoId } from "../lib/stream-catalog.ts";
 import { buildStreamCatalog } from "./catalog-builder.ts";
 import { classifyResolveFailure } from "./failure-kind.ts";
+import { playbackErrorLine } from "./playback-error-line.ts";
 import { prefetchVideo } from "./prefetch-queue.ts";
 import { serveStream } from "./stream-proxy.ts";
 import { findStream } from "./stream-registry.ts";
@@ -34,6 +35,16 @@ function handlePrefetch(request: IncomingMessage, response: ServerResponse, url:
   }
   prefetchVideo(videoId, priority);
   response.writeHead(202).end();
+}
+
+function handlePlaybackError(request: IncomingMessage, response: ServerResponse, url: URL): void {
+  const videoId = url.searchParams.get("v") ?? "";
+  if (!isRequestFromExtension(request) || !isYoutubeVideoId(videoId)) {
+    response.writeHead(400).end();
+    return;
+  }
+  console.error(playbackErrorLine(videoId, url.searchParams.get("detail") ?? ""));
+  response.writeHead(204).end();
 }
 
 async function handleResolve(
@@ -76,6 +87,10 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
   const url = new URL(request.url ?? "/", `http://${SERVER_HOST}`);
   if (url.pathname === "/prefetch") {
     handlePrefetch(request, response, url);
+    return;
+  }
+  if (url.pathname === "/playback-error") {
+    handlePlaybackError(request, response, url);
     return;
   }
   if (url.pathname === "/resolve") {
